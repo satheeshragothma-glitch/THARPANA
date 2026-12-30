@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tharpana Live</title><meta name="theme-color" content="#6d1129"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="app.css"></head><body>
+<header><span>Tharpana Live</span><span class="tag on" id="tag" hidden>LIVE</span></header>
+<main>
+<div id="home"><img class="art" src="art.svg" alt="Copper vessel pouring water into a brass plate"><div class="in">
+<h1 class="title">Tharpana</h1><div class="host"><img src="photo.jpg" alt=""><p>Performed by<br><b>Seenu Aachar</b>, Coimbatore</p></div><p class="when"></p>
+<form id="f"><label for="code">Your personal code</label><input class="big" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="err" id="err" role="alert" hidden></p><button class="go" id="join">Join</button></form>
+<div><h2>To get a code</h2><p id="fee"></p><p id="pay"></p></div><div><h2>Keep ready</h2><ul class="items"></ul></div>
+<small>The organiser keeps your name, number and payment details only to run this session.</small></div></div>
+<div id="wait" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>Welcome, <span id="who"></span></h1><p>Keep this screen open. The video starts by itself when Aachar goes live.</p><p><b class="title"></b><br><span class="when"></span></p><div><h2>Keep ready</h2><ul class="items"></ul></div><p class="st" id="net" role="status">Waiting for Aachar.</p><button id="leave">Use a different code</button></div></div>
+<div id="live" hidden><div class="vid"><div id="v"></div><p id="gap" role="status">Connecting to the video…</p></div><div class="in"><button class="go" id="hear" hidden>Tap here to hear</button><div class="cue" id="cue" aria-live="polite"></div><button id="snd">Turn sound off</button><small>Only Aachar is seen and heard. Your camera and microphone are off.</small></div></div>
+<div id="end" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>The tharpana is complete</h1><p>Thank you for joining.</p></div></div>
+</main>
+<script src="common.js"></script><script src="agora.js"></script><script>
+{
+let device = load('device'); if (!device) { device = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); save('device', device); }
+let s = null, code = load('code') || '', inside = false, client = null, joining = false, muted = false, heard = 0, timer = 0, audio = null, sid = null, checked = 0;
+const linked = (location.hash.match(/c=([A-Za-z0-9]+)/) || [])[1]; if (linked) { code = linked.toUpperCase(); history.replaceState(null, '', location.pathname); }
+$('code').value = code;
+const all = (c, t) => document.querySelectorAll(c).forEach(e => e.textContent = t);
+const fail = m => { $('err').textContent = m; $('err').hidden = !m; };
+const draw = () => {
+  const view = !inside ? 'home' : s.stage === 'live' ? 'live' : s.stage === 'ended' ? 'end' : 'wait';
+  for (const i of ['home', 'wait', 'live', 'end']) $(i).hidden = i !== view;
+  $('tag').hidden = view !== 'live'; if (!s) return;
+  all('.title', s.title); all('.when', s.when); $('fee').textContent = s.fee ? 'Fee per head: ₹' + s.fee : ''; $('pay').textContent = s.pay; $('cue').textContent = CUES[s.cue] || '';
+  document.querySelectorAll('.items').forEach(u => u.replaceChildren(...s.items.split('\n').filter(Boolean).map(t => { const l = document.createElement('li'); l.textContent = t; return l; })));
+};
+const gap = m => { $('gap').textContent = m; $('gap').hidden = !m; };
+const out = async m => { inside = false; await stop(); fail(m); draw(); };
+const stop = async () => { const c = client; client = null; audio = null; if (c) { c.removeAllListeners(); await c.leave().catch(() => {}); } $('v').replaceChildren(); };
+AgoraRTC.setLogLevel(3); AgoraRTC.onAutoplayFailed = () => { $('hear').hidden = false; };
+const watch = async v => {
+  if (client) return; const c = client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
+  await c.setClientRole('audience', { level: 1 });
+  c.on('user-published', async (u, kind) => { if (Number(u.uid) !== 1) return; try { await c.subscribe(u, kind); if (c !== client) return;
+    if (kind === 'video') { u.videoTrack.play($('v'), { fit: 'contain' }); gap(''); } else { audio = u.audioTrack; audio.setVolume(muted ? 0 : 100); audio.play(); } } catch { gap('Connecting to the video…'); } });
+  c.on('user-unpublished', (u, kind) => { if (Number(u.uid) === 1 && kind === 'video') gap('Please wait. The video will be back shortly.'); });
+  c.on('user-left', u => { if (Number(u.uid) === 1) gap('Please wait. Aachar is reconnecting.'); });
+  c.on('stream-message', (uid, d) => { if (Number(uid) !== 1) return; try { const m = JSON.parse(new TextDecoder().decode(d)); heard = Date.now(); if (m.end) { s.stage = 'ended'; stop(); draw(); } else if (CUES[m.cue] && s.cue !== m.cue) { s.cue = m.cue; draw(); } } catch {} });
+  c.on('connection-state-change', n => { if (n === 'RECONNECTING') gap('Internet is weak. Reconnecting…'); if (n === 'CONNECTED' && $('gap').textContent.startsWith('Internet')) gap($('v').childElementCount ? '' : 'Connecting to the video…'); if (n === 'DISCONNECTED' && c === client) stop(); });
+  c.on('token-privilege-will-expire', async () => { try { const d = await post('/join', { code, device }); if (d.video) await c.renewToken(d.video.token); } catch {} });
+  gap('Connecting to the video…');
+  try { await within(c.join(v.appId, v.channel, v.token, v.uid), 30000); } catch { if (c === client) await stop(); gap('Could not connect. Trying again…'); }
+};
+const enter = async () => {
+  if (joining) return; joining = true;
+  try { const d = await post('/join', { code, device }); s = d.state; sid = s.id; inside = true; checked = Date.now(); save('code', code); fail(''); $('who').textContent = d.name; $('net').textContent = 'Waiting for Aachar.'; draw(); awake(); clearTimeout(timer); timer = setTimeout(tick, 4000 + Math.random() * 3000); if (d.video) await watch(d.video); else if (client) await stop(); }
+  catch (e) { if (e.out) { save('code', null); await out(e.message); } else if (inside) { $('net').textContent = e.message; gap(e.message); } else fail(e.message); }
+  joining = false;
+};
+const tick = async () => {
+  try {
+    if (!client || Date.now() - heard > 9000) { const r = await fetch('/state'); if (r.ok) { const n = await r.json(); const behind = inside && n.id === sid && s?.stage === 'ended' && n.stage === 'live' && Date.now() - heard < 15000;
+      if (!behind) { s = n; if (inside && n.id !== sid) await out('This session is over. Please enter your new code.'); $('net').textContent = 'Waiting for Aachar.'; draw(); } } }
+    if (inside && s.stage === 'live' && (!client || Date.now() - checked > 300000)) await enter();
+    if (inside && s.stage !== 'live' && client) await stop();
+  } catch { $('net').textContent = 'No internet connection. Trying again…'; }
+  clearTimeout(timer); timer = setTimeout(tick, (inside ? 5000 : 15000) + Math.random() * 3000);
+};
+$('f').onsubmit = async e => { e.preventDefault(); code = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code) return fail('Please enter your code.'); $('join').disabled = true; $('join').textContent = 'Joining…'; await enter(); $('join').disabled = false; $('join').textContent = 'Join'; };
+$('leave').onclick = () => { save('code', null); $('code').value = ''; out(''); };
+$('hear').onclick = () => { $('hear').hidden = true; audio?.play(); };
+$('snd').onclick = () => { muted = !muted; audio?.setVolume(muted ? 0 : 100); $('snd').textContent = muted ? 'Turn sound on' : 'Turn sound off'; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && inside) awake(); });
+draw(); (async () => { if (code && !linked) await enter(); tick(); })();
+}
+</script></body></html>

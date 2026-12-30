@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aachar's screen</title><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="app.css"></head><body>
+<header><span>Aachar's screen</span><span class="tag on" id="tag" hidden>LIVE</span></header>
+<main><div class="in" id="login"><h1>Log in</h1><form id="f"><label for="pw">Aachar's password</label><input type="password" id="pw" autocomplete="current-password"><p class="err" id="err" role="alert" hidden></p><button class="go">Log in</button></form></div>
+<div id="app" hidden><div class="vid"><div id="v"></div></div><div class="in">
+<h1 id="title"></h1><p class="st" id="st" role="status"></p>
+<button class="go" id="cam">1. Turn on camera and mic</button><button class="go" id="next" hidden>2. Go live</button>
+<div id="meter" hidden><small>Speak: this bar should move. You will not hear yourself.</small><div style="height:16px;border-radius:8px;background:#fdeeb9;overflow:hidden;margin-top:6px"><div id="lvl" style="height:100%;width:0;background:#2e8540"></div></div></div>
+<div class="row" id="tools" hidden><button id="flip">Switch camera</button><button id="mic">Mute my mic</button></div>
+<button id="late" hidden></button><p><b id="cnt"></b></p><h2>Show on members' screens</h2><div class="row" id="cues"></div><small>Keep this page open and the screen on.</small></div></div></main>
+<script src="common.js"></script><script src="agora.js"></script><script>
+{
+let login = load('hostLogin'), s = null, client = null, a = null, v = null, face = 'user', onAir = false, busy = false, mic = true, msg = '', net = '', phones = 0, endAsk = 0;
+AgoraRTC.setLogLevel(3);
+const call = async b => { try { const d = await post('/host', b, login); if (d.state) s = d.state; if ('phones' in d) phones = d.phones; return d; } catch (e) { if (e.status === 401) { login = null; save('hostLogin', null); $('login').hidden = false; $('app').hidden = true; } throw e; } };
+const draw = () => {
+  if (!s) return; $('title').textContent = s.title; $('tag').hidden = !onAir;
+  $('st').textContent = [msg, net].filter(Boolean).join(' ') || (onAir ? 'You are LIVE. Members can see and hear you.' : s.stage === 'ended' ? 'The tharpana is over. The organiser can start the next session.' : s.stage === 'live' ? 'The session is live but your video is off. Turn on the camera, then tap Go live.' : a || v ? 'Ready. Tap Go live when it is time.' : 'Turn on the camera first.');
+  $('cam').hidden = !!(a && v) || s.stage === 'ended'; $('next').hidden = !(a || v) || s.stage === 'ended'; $('next').disabled = busy; $('next').textContent = busy ? 'Please wait…' : onAir ? (Date.now() < endAsk ? 'Tap again to end for everyone' : 'End tharpana') : '2. Go live';
+  $('tools').hidden = !(a || v); $('flip').disabled = !v; $('mic').textContent = mic ? 'Mute my mic' : 'Unmute my mic'; $('mic').setAttribute('aria-pressed', !mic); $('meter').hidden = !a;
+  $('late').hidden = !onAir; $('late').textContent = s.late ? 'Close entry' : 'Open entry again'; $('cnt').textContent = phones + (phones === 1 ? ' phone has' : ' phones have') + ' entered';
+  $('cues').replaceChildren(...CUES.map((c, i) => { const b = document.createElement('button'); b.textContent = c; b.setAttribute('aria-pressed', i === s.cue); b.onclick = () => { s.cue = i; draw(); tell({ cue: i }); $('cues').children[i].focus(); call({ do: 'set', cue: i }).catch(e => { msg = e.message; draw(); }); }; return b; }));
+};
+// Fast route to members' screens. If it is unavailable, their phones read the same thing from the server every few seconds.
+const tell = m => { try { if (onAir) client?.sendStreamMessage?.(JSON.stringify(m))?.catch?.(() => {}); } catch {} };
+const why = (e, w) => ({ PERMISSION_DENIED: `${w} is blocked. Tap the icon beside the web address, then Permissions, and allow it. Also check the phone's own settings for this browser. Then reload this page.`, NOT_READABLE: `${w} is being used by another app. Close calls, Camera, Zoom or Meet and try again.`, DEVICE_NOT_FOUND: `No ${w.toLowerCase()} was found on this device.` }[e?.code] || `${w} did not start. Close other apps and try again.`) + ` (${e?.code || e?.name || 'unknown'})`;
+const V = () => ({ facingMode: face, encoderConfig: { width: 640, height: 480, frameRate: 20, bitrateMax: 800 } });
+$('cam').onclick = async () => { $('cam').disabled = true; msg = 'Starting. If asked, tap Allow…'; draw(); const bad = [];
+  if (!v) try { v = await AgoraRTC.createCameraVideoTrack(V()); v.play($('v'), { fit: 'contain', mirror: false }); if (onAir) await client.publish(v); } catch (e) { bad.push(why(e, 'Camera')); }
+  if (!a) try { a = await AgoraRTC.createMicrophoneAudioTrack(); if (onAir) await client.publish(a); } catch (e) { bad.push(why(e, 'Microphone')); }
+  msg = bad.join(' '); $('cam').disabled = false; $('cam').textContent = 'Try camera and mic again'; draw(); };
+const off = async () => { onAir = false; const c = client; client = null; if (c) { c.removeAllListeners(); await c.leave().catch(() => {}); } };
+const live = async () => {
+  const d = await call({ do: 'video' }), c = client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' }); await c.setClientRole('host');
+  c.on('connection-state-change', (n, o, r) => { net = n === 'RECONNECTING' ? 'Internet is weak. Reconnecting…' : ''; if (n === 'DISCONNECTED' && c === client) { off(); msg = r === 'UID_BANNED' ? 'Aachar’s screen was opened on another device.' : 'You are disconnected. Tap Go live again.'; } draw(); });
+  c.on('token-privilege-will-expire', async () => { try { await c.renewToken((await call({ do: 'video' })).video.token); } catch {} });
+  await within(c.join(d.video.appId, d.video.channel, d.video.token, d.video.uid), 30000); await c.publish([a, v].filter(Boolean)); await call({ do: 'set', stage: 'live' }); onAir = true; awake();
+};
+$('next').onclick = async () => {
+  if (onAir && Date.now() > endAsk) { endAsk = Date.now() + 5000; draw(); return setTimeout(draw, 5100); }
+  busy = true; msg = ''; draw();
+  try { if (onAir) { await call({ do: 'set', stage: 'ended' }); tell({ end: 1 }); await new Promise(r => setTimeout(r, 1200)); await off(); [a, v].forEach(t => t?.close()); a = v = null; $('v').replaceChildren(); } else await live(); }
+  catch (e) { if (!onAir) await off(); msg = e.status || e.net ? e.message : 'Could not connect to the video service. Please try again. (' + (e.code || e.name) + ')'; }
+  busy = false; endAsk = 0; draw(); };
+$('flip').onclick = async () => { $('flip').disabled = true; const to = face === 'user' ? 'environment' : 'user'; try { await v.setDevice({ facingMode: to }); face = to; msg = ''; } catch { msg = 'This device could not switch camera.'; } draw(); };
+$('mic').onclick = async () => { mic = !mic; await a?.setMuted(!mic); draw(); };
+$('late').onclick = () => call({ do: 'set', late: !s.late }).then(draw).catch(e => { msg = e.message; draw(); });
+setInterval(() => { $('lvl').style.width = Math.min(100, (a?.getVolumeLevel() || 0) * 160) + '%'; }, 150);
+setInterval(() => tell({ cue: s?.cue }), 3000);
+setInterval(() => { if (login && !busy && !document.hidden) call({ do: 'look' }).then(draw).catch(() => {}); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && onAir) awake(); }); addEventListener('beforeunload', e => { if (onAir) e.preventDefault(); });
+const open = async () => { await call({ do: 'look' }); $('login').hidden = true; $('app').hidden = false; draw(); };
+$('f').onsubmit = async e => { e.preventDefault(); $('err').hidden = true; try { login = (await post('/login', { role: 'host', password: $('pw').value })).login; save('hostLogin', login); $('pw').value = ''; await open(); } catch (x) { $('err').textContent = x.message; $('err').hidden = false; } };
+if (login) open().catch(() => {});
+}
+</script></body></html>
