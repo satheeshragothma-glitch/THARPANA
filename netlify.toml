@@ -1,5 +1,5 @@
 [build]
-  command = "mkdir -p site netlify/functions netlify/lib && cp *.html *.css *.svg *.jpg *.png agora.js common.js manifest.json site/ && cp core.mjs netlify/lib/ && cp admin.mjs host.mjs join.mjs login.mjs state.mjs netlify/functions/"
+  command = "mkdir -p site netlify/functions netlify/lib && cp *.html *.css *.svg *.jpg *.png agora.js common.js manifest.json site/ && cp core.mjs netlify/lib/ && cp admin.mjs host.mjs here.mjs join.mjs login.mjs pay.mjs state.mjs netlify/functions/"
   publish = "site"
 
 [functions]
@@ -10,5 +10,5 @@
   [headers.values]
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "no-referrer"
+    Referrer-Policy = "strict-origin-when-cross-origin"
     X-Robots-Tag = "noindex"

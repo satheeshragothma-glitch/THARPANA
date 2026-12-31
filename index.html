@@ -1,66 +1,114 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tharpana Live</title><meta name="theme-color" content="#6d1129"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="app.css"></head><body>
-<header><span>Tharpana Live</span><span class="tag on" id="tag" hidden>LIVE</span></header>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tharpana Live</title><meta name="description" content="Live online tharpana with Seenu Aachar, Coimbatore."><meta name="theme-color" content="#33060f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="app.css"></head><body>
+<header><span>Tharpana Live</span><span class="tag" id="tag" hidden>LIVE</span></header><p class="testing" id="testing" hidden>Test payments are on. No real money is taken.</p>
 <main>
-<div id="home"><img class="art" src="art.svg" alt="Copper vessel pouring water into a brass plate"><div class="in">
-<h1 class="title">Tharpana</h1><div class="host"><img src="photo.jpg" alt=""><p>Performed by<br><b>Seenu Aachar</b>, Coimbatore</p></div><p class="when"></p>
-<form id="f"><label for="code">Your personal code</label><input class="big" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><p class="err" id="err" role="alert" hidden></p><button class="go" id="join">Join</button></form>
-<div><h2>To get a code</h2><p id="fee"></p><p id="pay"></p></div><div><h2>Keep ready</h2><ul class="items"></ul></div>
-<small>The organiser keeps your name, number and payment details only to run this session.</small></div></div>
-<div id="wait" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>Welcome, <span id="who"></span></h1><p>Keep this screen open. The video starts by itself when Aachar goes live.</p><p><b class="title"></b><br><span class="when"></span></p><div><h2>Keep ready</h2><ul class="items"></ul></div><p class="st" id="net" role="status">Waiting for Aachar.</p><button id="leave">Use a different code</button></div></div>
-<div id="live" hidden><div class="vid"><div id="v"></div><p id="gap" role="status">Connecting to the video…</p></div><div class="in"><button class="go" id="hear" hidden>Tap here to hear</button><div class="cue" id="cue" aria-live="polite"></div><button id="snd">Turn sound off</button><small>Only Aachar is seen and heard. Your camera and microphone are off.</small></div></div>
-<div id="end" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>The tharpana is complete</h1><p>Thank you for joining.</p></div></div>
-</main>
-<script src="common.js"></script><script src="agora.js"></script><script>
+<div id="home"><div class="hero"><div class="arch"><img src="photo.jpg" alt="Seenu Aachar"></div><h1 class="title">Tharpana</h1><p>with Seenu Aachar, Coimbatore</p><p class="when"></p></div><div class="in">
+<p class="note notice" hidden></p><p class="err" id="err" role="alert" hidden></p><p class="st" id="info" role="status" hidden></p>
+<form id="reg" hidden><h2>Join the tharpana</h2><div class="qty"><span>How many people will perform?</span><button type="button" id="less" aria-label="One fewer">−</button><b id="heads" aria-live="polite">1</b><button type="button" id="more" aria-label="One more">+</button></div><div id="names" style="display:grid;gap:12px"></div>
+<label>Gotra, if you wish Aachar to see it<input id="gotra" maxlength="40" autocomplete="off"></label><label>WhatsApp number<input id="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+<div class="total"><span id="sum1"></span><b id="sum2"></b></div><button class="go" id="payb">Pay and join</button><small>UPI, cards and net banking, through Razorpay. Aachar sees your names and gotra. The organiser also sees your number and payment. By paying you accept the <a href="policies.html">terms and refund policy</a>.</small></form>
+<details id="codebox"><summary>I already have a code</summary><form id="f"><label for="code">Your personal code</label><input class="big" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go" id="join">Join</button></form></details>
+<div id="manual"><h2>To get a code</h2><p id="fee"></p><p id="pay"></p></div><div><h2>Keep ready</h2><ul class="items"></ul></div><a class="btn help" target="_blank" rel="noopener" hidden>Ask for help on WhatsApp</a></div>
+<footer><a href="policies.html">About, contact, terms, refunds and privacy</a></footer></div>
+<div id="wait" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>Namaskara, <span id="who"></span></h1><p class="note notice" hidden></p><p><b class="title"></b><br><span class="when"></span></p><div class="count" id="count" role="timer" hidden></div><p class="st" id="net" role="status">Waiting for Aachar.</p><p>Keep this screen open. The video starts by itself.</p>
+<div class="row"><button id="tone">Test my sound</button><a class="btn" id="mycode" target="_blank" rel="noopener">Save my code</a></div>
+<div class="card"><h2>Items to keep ready</h2><div id="ticks"></div></div>
+<div class="card"><h2>Who is performing</h2><p id="party"></p><form id="nf" hidden><div id="nnames" style="display:grid;gap:12px"></div><label>Gotra, if you wish Aachar to see it<input id="ngotra" maxlength="40" autocomplete="off"></label><p class="err" id="nerr" role="alert" hidden></p><button>Save names</button></form><button class="quiet" id="edit">Change names</button></div>
+<div class="card"><h2>My family names</h2><p>Write your gotra and your ancestors' names in the order you will say them. They will show beside the video. This list stays only on this phone.</p><textarea id="fam" maxlength="1500" aria-label="My family names, one on each line"></textarea></div>
+<a class="btn help" target="_blank" rel="noopener" hidden>Ask for help on WhatsApp</a><button class="quiet" id="leave">Use a different code</button></div></div>
+<div id="live" hidden><div class="vid" id="vid"><div id="v"></div><p id="gap" role="status">Connecting to the video…</p></div><div class="in"><button class="go" id="hear" hidden>Tap here to hear</button><p class="note notice" hidden></p><div class="cue" id="cue" aria-live="polite"></div><div class="card" id="famcard" hidden><h2>My family names</h2><p class="mine" id="famshow"></p></div><div class="row"><button id="snd">Turn sound off</button><button id="lite">Sound only</button><button id="full">Full screen</button><a class="btn help" target="_blank" rel="noopener" hidden>Get help</a></div><small>Only Aachar is seen and heard. Your camera and microphone are off. If the video stops often, choose “Sound only”.</small></div></div>
+<div id="end" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>The tharpana is complete</h1><p>Thank you for joining, <span id="who2"></span>.</p><div class="card" id="rec"><h2>Your receipt</h2><p id="rtext" style="white-space:pre-line"></p><a class="btn" id="rsave" target="_blank" rel="noopener">Save on WhatsApp</a></div><a class="btn help" target="_blank" rel="noopener" hidden>Contact the organiser</a></div></div>
+</main><script src="common.js"></script><script src="agora.js"></script><script>
 {
 let device = load('device'); if (!device) { device = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); save('device', device); }
-let s = null, code = load('code') || '', inside = false, client = null, joining = false, muted = false, heard = 0, timer = 0, audio = null, sid = null, checked = 0;
-const linked = (location.hash.match(/c=([A-Za-z0-9]+)/) || [])[1]; if (linked) { code = linked.toUpperCase(); history.replaceState(null, '', location.pathname); }
-$('code').value = code;
-const all = (c, t) => document.querySelectorAll(c).forEach(e => e.textContent = t);
-const fail = m => { $('err').textContent = m; $('err').hidden = !m; };
+let s = null, me = null, code = load('code') || '', inside = false, client = null, joining = false, muted = false, lite = false, heard = 0, timer = 0, audio = null, sid = null, seen = 0, heads = 1, due = null, paying = false, shown = '';
+const linked = (location.hash.match(/c=([A-Za-z0-9]+)/) || [])[1]; if (linked) { code = linked.toUpperCase(); history.replaceState(null, '', location.pathname); $('codebox').open = true; }
+$('code').value = code; try { due = JSON.parse(load('due')); } catch {}
+const each = (c, f) => document.querySelectorAll(c).forEach(f), all = (c, t) => each(c, e => e.textContent = t);
+const say = (i, m) => { $(i).textContent = m || ''; $(i).hidden = !m; }, fail = m => { say('err', m); if (m) $('err').scrollIntoView({ block: 'center' }); };
+const inputs = (box, n, vals) => { while (box.children.length > n) box.lastChild.remove(); while (box.children.length < n) { const i = box.children.length, l = el('label', i ? `Name of person ${i + 1}` : 'Your name'), x = el('input'); x.maxLength = 60; x.required = true; if (!i) x.autocomplete = 'name'; x.value = vals?.[i] || ''; l.append(x); box.append(l); } };
+const got = box => [...box.querySelectorAll('input')].map(x => x.value.trim());
+const receipt = () => `${s.title}${whenText(s) ? '\n' + whenText(s) : ''}\nwith Seenu Aachar, Coimbatore\n\nName: ${me.names.join(', ') || me.name}\nPeople: ${me.heads}${me.paid ? '\nPaid: ' + rs(me.paid) : ''}${me.ref ? '\nPayment reference: ' + me.ref : ''}\nCode: ${code}`;
 const draw = () => {
-  const view = !inside ? 'home' : s.stage === 'live' ? 'live' : s.stage === 'ended' ? 'end' : 'wait';
-  for (const i of ['home', 'wait', 'live', 'end']) $(i).hidden = i !== view;
-  $('tag').hidden = view !== 'live'; if (!s) return;
-  all('.title', s.title); all('.when', s.when); $('fee').textContent = s.fee ? 'Fee per head: ₹' + s.fee : ''; $('pay').textContent = s.pay; $('cue').textContent = CUES[s.cue] || '';
-  document.querySelectorAll('.items').forEach(u => u.replaceChildren(...s.items.split('\n').filter(Boolean).map(t => { const l = document.createElement('li'); l.textContent = t; return l; })));
+  const view = !inside ? 'home' : s.stage === 'live' ? 'live' : s.stage === 'ended' ? 'end' : 'wait'; for (const i of ['home', 'wait', 'live', 'end']) $(i).hidden = i !== view;
+  if (view !== shown) { shown = view; scrollTo(0, 0); } $('tag').hidden = view !== 'live'; if (!s) return;
+  const closed = s.stage === 'ended' || (s.stage === 'live' && !s.late);
+  all('.title', s.title); all('.when', whenText(s)); each('.notice', e => { e.textContent = s.notice; e.hidden = !s.notice; }); each('.help', e => { e.hidden = !s.help; e.href = waLink(s.help, `Namaskara, I need help with ${s.title}.` + (inside ? ` My code is ${code}.` : '')); });
+  $('testing').hidden = !(s.online && s.testing); $('reg').hidden = !s.online || closed || !!(due && !due.late); $('manual').hidden = s.online || closed; if (!s.online) $('codebox').open = true;
+  if (!inside && !(due && !due.late)) say('info', closed ? (s.stage === 'ended' ? 'This session is over. Please check here for the next one.' : 'Entry is closed. The tharpana has begun.') : s.stage === 'live' ? 'The tharpana has begun. You can still join now.' : '');
+  $('heads').textContent = heads; inputs($('names'), heads); $('sum1').textContent = `${rs(s.fee)} × ${heads}`; $('sum2').textContent = rs(s.fee * heads); $('payb').textContent = paying ? 'Please wait…' : `Pay ${rs(s.fee * heads)} and join`; $('payb').disabled = paying;
+  $('fee').textContent = s.fee ? 'Fee per head: ' + rs(s.fee) : ''; $('pay').textContent = s.pay; $('cue').textContent = CUES[s.cue] || '';
+  const items = s.items.split('\n').map(t => t.trim()).filter(Boolean); each('.items', u => u.replaceChildren(...items.map(t => el('li', t))));
+  if ($('ticks').dataset.t !== s.items) { $('ticks').dataset.t = s.items; $('ticks').replaceChildren(...items.map(t => { const l = el('label', null, 'check'), c = el('input'); c.type = 'checkbox'; l.append(c, t); return l; })); }
+  const fam = $('fam').value.trim(); $('famcard').hidden = !fam; $('famshow').textContent = fam;
+  if (me) { all('#who', me.name); all('#who2', me.name); $('party').textContent = (me.names.length ? me.names.join(', ') : 'Please enter the names, so Aachar can see them.') + (me.gotra ? ` · Gotra: ${me.gotra}` : ''); $('mycode').href = waLink('', `My code for ${s.title}: ${code}\n${location.origin}/#c=${code}`); $('rtext').textContent = receipt(); $('rsave').href = waLink('', receipt()); }
 };
+const names = open => { $('nf').hidden = !open; $('edit').hidden = open; $('party').hidden = open; if (open) { $('nnames').replaceChildren(); inputs($('nnames'), me.heads, me.names.length ? me.names : [me.name]); $('ngotra').value = me.gotra; } };
 const gap = m => { $('gap').textContent = m; $('gap').hidden = !m; };
-const out = async m => { inside = false; await stop(); fail(m); draw(); };
 const stop = async () => { const c = client; client = null; audio = null; if (c) { c.removeAllListeners(); await c.leave().catch(() => {}); } $('v').replaceChildren(); };
+const out = async m => { inside = false; me = null; await stop(); draw(); fail(m); };
 AgoraRTC.setLogLevel(3); AgoraRTC.onAutoplayFailed = () => { $('hear').hidden = false; };
+const picture = async u => { if (lite) { await client.unsubscribe(u, 'video').catch(() => {}); $('v').replaceChildren(); return gap('Sound only. The picture is off to save data.'); } await client.subscribe(u, 'video'); u.videoTrack.play($('v'), { fit: 'contain' }); gap(''); };
 const watch = async v => {
-  if (client) return; const c = client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
-  await c.setClientRole('audience', { level: 1 });
-  c.on('user-published', async (u, kind) => { if (Number(u.uid) !== 1) return; try { await c.subscribe(u, kind); if (c !== client) return;
-    if (kind === 'video') { u.videoTrack.play($('v'), { fit: 'contain' }); gap(''); } else { audio = u.audioTrack; audio.setVolume(muted ? 0 : 100); audio.play(); } } catch { gap('Connecting to the video…'); } });
+  if (client) return; const c = client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' }); await c.setClientRole('audience', { level: 1 });
+  c.on('user-published', async (u, kind) => { if (Number(u.uid) !== 1) return; try { if (kind === 'video') { if (c === client) await picture(u); } else { await c.subscribe(u, kind); if (c !== client) return; audio = u.audioTrack; audio.setVolume(muted ? 0 : 100); audio.play(); if (!u.hasVideo) gap('Sound only for now.'); } } catch { gap('Connecting to the video…'); } });
   c.on('user-unpublished', (u, kind) => { if (Number(u.uid) === 1 && kind === 'video') gap('Please wait. The video will be back shortly.'); });
   c.on('user-left', u => { if (Number(u.uid) === 1) gap('Please wait. Aachar is reconnecting.'); });
   c.on('stream-message', (uid, d) => { if (Number(uid) !== 1) return; try { const m = JSON.parse(new TextDecoder().decode(d)); heard = Date.now(); if (m.end) { s.stage = 'ended'; stop(); draw(); } else if (CUES[m.cue] && s.cue !== m.cue) { s.cue = m.cue; draw(); } } catch {} });
-  c.on('connection-state-change', n => { if (n === 'RECONNECTING') gap('Internet is weak. Reconnecting…'); if (n === 'CONNECTED' && $('gap').textContent.startsWith('Internet')) gap($('v').childElementCount ? '' : 'Connecting to the video…'); if (n === 'DISCONNECTED' && c === client) stop(); });
+  c.on('connection-state-change', n => { if (n === 'RECONNECTING') gap('Internet is weak. Reconnecting…'); if (n === 'CONNECTED' && $('gap').textContent.startsWith('Internet')) gap(lite ? 'Sound only. The picture is off to save data.' : $('v').childElementCount ? '' : 'Connecting to the video…'); if (n === 'DISCONNECTED' && c === client) stop(); });
   c.on('token-privilege-will-expire', async () => { try { const d = await post('/join', { code, device }); if (d.video) await c.renewToken(d.video.token); } catch {} });
-  gap('Connecting to the video…');
-  try { await within(c.join(v.appId, v.channel, v.token, v.uid), 30000); } catch { if (c === client) await stop(); gap('Could not connect. Trying again…'); }
+  gap('Connecting to the video…'); try { await within(c.join(v.appId, v.channel, v.token, v.uid), 30000); } catch { if (c === client) await stop(); gap('Could not connect. Trying again…'); }
 };
-const enter = async () => {
-  if (joining) return; joining = true;
-  try { const d = await post('/join', { code, device }); s = d.state; sid = s.id; inside = true; checked = Date.now(); save('code', code); fail(''); $('who').textContent = d.name; $('net').textContent = 'Waiting for Aachar.'; draw(); awake(); clearTimeout(timer); timer = setTimeout(tick, 4000 + Math.random() * 3000); if (d.video) await watch(d.video); else if (client) await stop(); }
-  catch (e) { if (e.out) { save('code', null); await out(e.message); } else if (inside) { $('net').textContent = e.message; gap(e.message); } else fail(e.message); }
-  joining = false;
+const enter = async more => {
+  if (joining) return; joining = true; let ok = false;
+  try { const d = await post('/join', { code, device, ...more }), first = !inside; s = d.state; sid = s.id; me = d; inside = ok = true; seen = Date.now(); save('code', code); fail(''); $('net').textContent = 'Waiting for Aachar.'; draw(); if (first) names(!d.names.length); awake(); clearTimeout(timer); timer = setTimeout(tick, 4000 + Math.random() * 3000); if (d.video) await watch(d.video); else if (client) await stop(); }
+  catch (e) { if (e.out) { save('code', null); await out(e.message); } else if (more) say('nerr', e.message); else if (inside) { $('net').textContent = e.message; gap(e.message); } else fail(e.message); }
+  joining = false; return ok;
 };
+// A payment is remembered on this phone until we know its result, even if the page is closed.
+const settle = async extra => {
+  if (!due) return; const d = due;
+  try { const r = await post('/pay', { do: 'check', device, order: d.order, session: d.session, ...extra });
+    if (r.paid) { due = null; save('due', null); code = r.code; say('info', ''); if (s && d.session !== s.id) { save('code', null); fail(`Your payment was received, but that session is over. Please contact the organiser. Code: ${r.code}`); } else await enter(); }
+    else if (Date.now() - d.at > 1800000) { due = null; save('due', null); }
+    else if (!d.late && Date.now() - d.at > (d.closed ? 25000 : 180000)) { d.late = true; save('due', JSON.stringify(d)); say('info', ''); fail('The payment has not reached us, so you have not joined. If money left your account, wait a few minutes on this page before you pay again, or contact the organiser.'); }
+    else if (!d.late) say('info', 'Checking your payment…');
+  } catch (e) { if (e.status === 404 || e.status === 400) { due = null; save('due', null); say('info', ''); fail(e.message); } else if (!d.late) say('info', e.message); }
+  draw();
+};
+const wait = i => new Promise(r => setTimeout(r, i));
+const follow = async extra => { for (let i = 0; due && !due.late && i < 12; i++) { await settle(i ? {} : extra); if (due) await wait(3000); } };
+const checkout = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no) => { const x = el('script'); x.src = 'https://checkout.razorpay.com/v1/checkout.js'; x.onload = ok; x.onerror = () => { x.remove(); no(new Error('The payment page could not open. Please check your internet and try again.')); }; document.head.append(x); });
+$('reg').onsubmit = async e => { e.preventDefault(); if (paying) return; const list = got($('names')), phone = $('phone').value.trim(); fail('');
+  if (list.some(x => !x)) return fail('Please enter the name of each person.'); if (phone.replace(/\D/g, '').length < 10) return fail('Please enter your full WhatsApp number.');
+  paying = true; draw();
+  try { await checkout(); const o = await post('/pay', { do: 'start', device, id: s.id, fee: s.fee, heads, names: list, gotra: $('gotra').value, phone });
+    const hold = closed => { due = { order: o.order, session: o.session, at: Date.now(), closed }; save('due', JSON.stringify(due)); };
+    due = null; let done = false; save('due', JSON.stringify({ order: o.order, session: o.session, at: Date.now(), closed: true }));
+    new Razorpay({ key: o.key, order_id: o.order, amount: o.amount, currency: 'INR', name: 'Tharpana Live', description: `${s.title}, ${many(heads, 'person', 'people')}`, image: location.origin + '/icon-192.png', prefill: { name: list[0], contact: '+' + phoneNo(phone) }, theme: { color: '#5c0f22' },
+      handler: r => { done = true; paying = false; hold(false); say('info', 'Checking your payment…'); draw(); follow({ payment: r.razorpay_payment_id, signature: r.razorpay_signature }); },
+      modal: { ondismiss: () => { if (done) return; paying = false; hold(true); say('info', 'Checking your payment…'); draw(); follow(); } } }).open();
+  } catch (x) { paying = false; draw(); fail(x.message); } };
 const tick = async () => {
   try {
-    if (!client || Date.now() - heard > 9000) { const r = await fetch('/state'); if (r.ok) { const n = await r.json(); const behind = inside && n.id === sid && s?.stage === 'ended' && n.stage === 'live' && Date.now() - heard < 15000;
-      if (!behind) { s = n; if (inside && n.id !== sid) await out('This session is over. Please enter your new code.'); $('net').textContent = 'Waiting for Aachar.'; draw(); } } }
-    if (inside && s.stage === 'live' && (!client || Date.now() - checked > 300000)) await enter();
-    if (inside && s.stage !== 'live' && client) await stop();
+    if (!client || Date.now() - heard > 9000) { const r = await fetch('/state'); if (r.ok) { const n = await r.json(), behind = inside && n.id === sid && s?.stage === 'ended' && n.stage === 'live' && Date.now() - heard < 15000;
+      if (!behind) { s = n; if (inside && n.id !== sid) { save('code', null); await out('This session is over. Please join the next one.'); } $('net').textContent = 'Waiting for Aachar.'; draw(); } } }
+    if (due && !paying && !inside) await settle();
+    if (inside && Date.now() - seen > 60000) { seen = Date.now(); try { await post('/here', { code, device }); } catch (e) { if (e.out) { save('code', null); await out(e.message); } } }
+    if (inside && s.stage === 'live' && !client) await enter(); if (inside && s.stage !== 'live' && client) await stop();
   } catch { $('net').textContent = 'No internet connection. Trying again…'; }
-  clearTimeout(timer); timer = setTimeout(tick, (inside ? 5000 : 15000) + Math.random() * 3000);
+  clearTimeout(timer); timer = setTimeout(tick, (inside ? 5000 : 12000) + Math.random() * 3000);
 };
+setInterval(() => { const d = startAt(s), t = d ? d - Date.now() : 0, n = Math.floor(t / 1000), c = $('count'); c.hidden = !(t > 0); if (t > 0) c.replaceChildren(...[[Math.floor(n / 86400), 'days'], [Math.floor(n / 3600) % 24, 'hours'], [Math.floor(n / 60) % 60, 'minutes'], [n % 60, 'seconds']].filter((x, i) => i || x[0]).map(([v, l]) => { const p = el('span', l); p.prepend(el('b', String(v).padStart(2, '0'))); return p; })); else if (d && s.stage === 'open') $('net').textContent = 'Aachar will begin shortly.'; }, 1000);
+$('less').onclick = () => { heads = Math.max(1, heads - 1); draw(); }; $('more').onclick = () => { heads = Math.min(10, heads + 1); draw(); };
 $('f').onsubmit = async e => { e.preventDefault(); code = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!code) return fail('Please enter your code.'); $('join').disabled = true; $('join').textContent = 'Joining…'; await enter(); $('join').disabled = false; $('join').textContent = 'Join'; };
-$('leave').onclick = () => { save('code', null); $('code').value = ''; out(''); };
+$('edit').onclick = () => names(true); $('nf').onsubmit = async e => { e.preventDefault(); say('nerr', ''); if (await enter({ names: got($('nnames')), gotra: $('ngotra').value })) names(false); };
+$('leave').onclick = () => { save('code', null); code = ''; $('code').value = ''; $('codebox').open = true; out(''); };
+$('fam').value = load('family') || ''; $('fam').oninput = () => { save('family', $('fam').value || null); };
+$('tone').onclick = () => { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 528; g.gain.setValueAtTime(.35, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + 1.8); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 1.8); $('tone').textContent = 'Heard a bell? If not, turn up the volume'; } catch {} };
 $('hear').onclick = () => { $('hear').hidden = true; audio?.play(); };
 $('snd').onclick = () => { muted = !muted; audio?.setVolume(muted ? 0 : 100); $('snd').textContent = muted ? 'Turn sound on' : 'Turn sound off'; };
+$('lite').onclick = async () => { lite = !lite; $('lite').textContent = lite ? 'Show video' : 'Sound only'; const u = client?.remoteUsers.find(x => Number(x.uid) === 1); if (u?.hasVideo || lite) try { if (u) await picture(u); } catch { gap('Connecting to the video…'); } };
+if (!$('vid').requestFullscreen) $('full').hidden = true; $('full').onclick = () => $('vid').requestFullscreen().catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && inside) awake(); });
 draw(); (async () => { if (code && !linked) await enter(); tick(); })();
 }

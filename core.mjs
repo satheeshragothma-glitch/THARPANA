@@ -38,12 +38,71 @@ export const change = async (key, start, edit) => {
 };
 
 export const newSession = () => ({
-  id: randomBytes(5).toString('hex'), stage: 'open', late: true, cue: 0,
-  title: 'Amavasya Tharpana', when: '', items: 'Darbha\nBlack sesame\nWater, a vessel and a plate',
-  fee: '', pay: 'Pay the fee and send the screenshot to the organiser. You will receive your personal code.'
+  id: randomBytes(5).toString('hex'), stage: 'open', late: true, cue: 0, title: 'Amavasya Tharpana', start: '',
+  items: 'Darbha\nBlack sesame\nWater, a vessel and a plate', fee: 0, max: 50, notice: '', help: '', email: '', address: '',
+  pay: 'Pay the fee and send the screenshot to the organiser. You will receive your personal code.'
 });
-export const session = async () => (await read('session')) || (await change('session', newSession(), x => x));
-export const publicState = s => ({ id: s.id, stage: s.stage, late: s.late, cue: s.cue, title: s.title, when: s.when, items: s.items, fee: s.fee, pay: s.pay });
+export const KEEP = ['title', 'items', 'fee', 'max', 'help', 'email', 'address', 'pay'];
+const whole = s => { const d = newSession(), x = { ...d, ...s, id: s.id }; x.fee = Number(x.fee) || 0; return x; };
+export const session = async () => whole((await read('session')) || (await change('session', newSession(), x => x)));
+
+// Online payment is on only when both Razorpay keys are in Netlify's settings.
+const rzp = () => ({ id: process.env.RAZORPAY_KEY_ID || '', secret: process.env.RAZORPAY_KEY_SECRET || '' });
+export const payReady = () => !!(rzp().id && rzp().secret);
+export const payKey = () => rzp().id;
+export const razorpay = async (path, body) => {
+  const r = await fetch((process.env.RAZORPAY_API || 'https://api.razorpay.com/v1') + path, {
+    method: body ? 'POST' : 'GET', body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000),
+    headers: { 'content-type': 'application/json', authorization: 'Basic ' + Buffer.from(rzp().id + ':' + rzp().secret).toString('base64') } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { console.error('Razorpay', r.status, path.split('/')[1], d?.error?.code, d?.error?.description); throw Object.assign(new Error('razorpay'), { status: r.status }); }
+  return d;
+};
+export const goodSignature = (order, payment, sig) => same(createHmac('sha256', rzp().secret).update(order + '|' + payment).digest('hex'), sig);
+export const publicState = s => {
+  const o = {}; for (const k of ['id', 'stage', 'late', 'cue', 'title', 'start', 'items', 'fee', 'notice', 'help', 'email', 'address', 'pay']) o[k] = s[k];
+  return { ...o, online: payReady() && s.fee > 0, testing: rzp().id.startsWith('rzp_test_') };
+};
+
+// Give a code for a paid order. Safe to call many times: one order always gives the same one code.
+export const settle = async (sid, orderId) => {
+  const o = await read(`order/${sid}/${orderId}`); if (!o) return null;
+  const k = `paid/${sid}/${orderId}`; let done = await read(k);
+  if (!done) {
+    const list = (await razorpay(`/orders/${encodeURIComponent(orderId)}/payments`)).items || [];
+    const right = p => p.amount === o.paise && p.currency === 'INR';
+    let p = list.find(p => p.status === 'captured' && right(p));
+    if (!p) { const w = list.find(p => p.status === 'authorized' && right(p)); if (w) p = await razorpay(`/payments/${encodeURIComponent(w.id)}/capture`, { amount: o.paise, currency: 'INR' }); }
+    if (!p || p.status !== 'captured') return { paid: false, device: o.device };
+    let code; do code = makeCode(); while (await read(`member/${sid}/${code}`));
+    const mine = { code, payment: p.id, at: new Date().toISOString() };
+    done = (await addNew(k, mine)) ? mine : await read(k);
+  }
+  // Only just after payment, so that a member the organiser removes later does not come back.
+  if (Date.now() - Date.parse(done.at) < 120000) {
+    await addNew(`member/${sid}/${done.code}`, { ...o.person, amount: o.paise / 100, ref: done.payment, online: true, at: done.at });
+    await addNew(`phone/${sid}/${done.code}`, { device: o.device, uid: newUid(), at: done.at });
+  }
+  return { paid: true, code: done.code, device: o.device };
+};
+
+// Names and numbers for the organiser; names only for Aachar. The page says what it already has.
+export const people = async (sid, have, forHost) => {
+  const [m, n] = await Promise.all([listKeys(`member/${sid}/`), listKeys(`names/${sid}/`)]);
+  const keys = [...m.map(k => 'm/' + k), ...n.map(k => 'n/' + k)], got = new Set(Array.isArray(have) ? have : []), want = keys.filter(k => !got.has(k)), recs = {};
+  for (let i = 0; i < want.length; i += 60) await Promise.all(want.slice(i, i + 60).map(async k => {
+    const v = await read((k[0] === 'm' ? `member/${sid}/` : `names/${sid}/`) + k.slice(2));
+    if (v) recs[k] = forHost ? { name: v.name, heads: v.heads, names: v.names, gotra: v.gotra } : v;
+  }));
+  return { keys, recs };
+};
+// Who is here now. Each open phone leaves a mark about once a minute.
+const hereStore = sid => getStore({ name: 'here-' + sid, consistency: 'strong' });
+const slot = back => Math.floor(Date.now() / 120000) - back;
+export const mark = (sid, code) => hereStore(sid).set(`${slot(0)}/${code}`, '1');
+export const here = async sid => [...new Set((await Promise.all([0, 1].map(b => hereStore(sid).list({ prefix: slot(b) + '/' })))).flatMap(r => r.blobs.map(b => b.key.split('/')[1])))];
+export const clearHere = sid => hereStore(sid).deleteAll().catch(() => {});
+export const cleanNames = (v, n) => (Array.isArray(v) ? v : []).slice(0, n).map(x => text(x, 60)).filter(Boolean);
 
 const key = role => createHmac('sha256', cert()).update('login:' + role + ':' + passwords()[role]).digest();
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
