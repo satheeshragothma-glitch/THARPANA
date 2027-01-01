@@ -9,7 +9,7 @@ export default async req => {
   if (!who) return json({ error: 'This code is not correct for this session. Please check it with the organiser.', out: true }, 403);
   const k = `phone/${s.id}/${code}`; let phone = await read(k);
   if (!phone) {
-    if (s.stage === 'live' && !s.late) return json({ error: 'Entry is closed for this session.', out: true }, 403);
+    if (s.stage === 'live' && !s.late && !(await read(`pass/${s.id}/${code}`))) return json({ error: 'Entry is closed for this session.', out: true }, 403);
     const mine = { device, uid: newUid(), at: new Date().toISOString() };
     phone = (await addNew(k, mine)) ? mine : await read(k);
   }

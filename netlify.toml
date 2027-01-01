@@ -1,5 +1,5 @@
 [build]
-  command = "mkdir -p site netlify/functions netlify/lib && cp *.html *.css *.svg *.jpg *.png agora.js common.js manifest.json site/ && cp core.mjs netlify/lib/ && cp admin.mjs host.mjs here.mjs join.mjs login.mjs pay.mjs state.mjs netlify/functions/"
+  command = "mkdir -p site netlify/functions netlify/lib && cp *.html *.css *.svg *.jpg *.png agora.js common.js qr.js manifest.json site/ && cp core.mjs netlify/lib/ && cp admin.mjs ask.mjs host.mjs here.mjs join.mjs login.mjs pay.mjs state.mjs netlify/functions/"
   publish = "site"
 
 [functions]

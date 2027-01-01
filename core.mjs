@@ -22,6 +22,7 @@ export const json = (body, status = 200, headers = {}) =>
 
 const store = () => getStore({ name: 'tharpana', consistency: 'strong' });
 export const read = key => store().get(key, { type: 'json' });
+export const put = (key, value) => store().set(key, JSON.stringify(value));
 export const remove = key => store().delete(key);
 export const addNew = async (key, value) => (await store().set(key, JSON.stringify(value), { onlyIfNew: true })).modified;
 export const listKeys = async prefix => (await store().list({ prefix })).blobs.map(b => b.key.slice(prefix.length));
@@ -39,10 +40,10 @@ export const change = async (key, start, edit) => {
 
 export const newSession = () => ({
   id: randomBytes(5).toString('hex'), stage: 'open', late: true, cue: 0, title: 'Amavasya Tharpana', start: '',
-  items: 'Darbha\nBlack sesame\nWater, a vessel and a plate', fee: 0, max: 50, notice: '', help: '', email: '', address: '',
+  items: 'Darbha\nBlack sesame\nWater, a vessel and a plate', fee: 0, max: 50, notice: '', help: '', email: '', address: '', upi: '', upiName: '',
   pay: 'Pay the fee and send the screenshot to the organiser. You will receive your personal code.'
 });
-export const KEEP = ['title', 'items', 'fee', 'max', 'help', 'email', 'address', 'pay'];
+export const KEEP = ['title', 'items', 'fee', 'max', 'help', 'email', 'address', 'pay', 'upi', 'upiName'];
 const whole = s => { const d = newSession(), x = { ...d, ...s, id: s.id }; x.fee = Number(x.fee) || 0; return x; };
 export const session = async () => whole((await read('session')) || (await change('session', newSession(), x => x)));
 
@@ -60,8 +61,10 @@ export const razorpay = async (path, body) => {
 };
 export const goodSignature = (order, payment, sig) => same(createHmac('sha256', rzp().secret).update(order + '|' + payment).digest('hex'), sig);
 export const publicState = s => {
-  const o = {}; for (const k of ['id', 'stage', 'late', 'cue', 'title', 'start', 'items', 'fee', 'notice', 'help', 'email', 'address', 'pay']) o[k] = s[k];
-  return { ...o, online: payReady() && s.fee > 0, testing: rzp().id.startsWith('rzp_test_') };
+  const o = {}; for (const k of ['id', 'stage', 'late', 'cue', 'title', 'start', 'items', 'fee', 'notice', 'help', 'email', 'address', 'pay', 'upi', 'upiName']) o[k] = s[k];
+  const online = payReady() && s.fee > 0;
+  // byUpi: members pay the organiser's UPI ID and the organiser approves each one.
+  return { ...o, online, byUpi: !online && s.fee > 0 && !!s.upi, testing: rzp().id.startsWith('rzp_test_') };
 };
 
 // Give a code for a paid order. Safe to call many times: one order always gives the same one code.
@@ -84,6 +87,36 @@ export const settle = async (sid, orderId) => {
     await addNew(`phone/${sid}/${done.code}`, { device: o.device, uid: newUid(), at: done.at });
   }
   return { paid: true, code: done.code, device: o.device };
+};
+
+// A UPI payment waiting for the organiser. Its code is fixed from the start but is told to the member only after approval.
+export const newAsk = async (sid, body) => {
+  let code; do code = makeCode(); while (await read(`member/${sid}/${code}`));
+  const id = randomBytes(8).toString('hex'); await addNew(`ask/${sid}/${id}`, { ...body, code, at: new Date().toISOString() });
+  return id;
+};
+export const approve = async (sid, id) => {
+  const o = await read(`ask/${sid}/${id}`); if (!o) return null;
+  await addNew(`paid/${sid}/${id}`, { code: o.code, at: new Date().toISOString() });
+  return admit(sid, id, o);
+};
+// Safe to repeat: one request always gives the same one member. Only just after approval, so that a removed member does not come back.
+const admit = async (sid, id, o) => {
+  const done = await read(`paid/${sid}/${id}`); if (!done) return null;
+  if (Date.now() - Date.parse(done.at) < 120000) {
+    await addNew(`member/${sid}/${o.code}`, { ...o.person, amount: o.amount, ref: o.ref, upi: true, at: done.at });
+    await addNew(`phone/${sid}/${o.code}`, { device: o.device, uid: newUid(), at: done.at });
+  }
+  return o.code;
+};
+export const askStatus = async (sid, id, device) => {
+  const o = await read(`ask/${sid}/${id}`); if (!o || o.device !== device) return { state: 'gone' };
+  const code = await admit(sid, id, o); if (code) return { state: 'approved', code };
+  const no = await read(`no/${sid}/${id}`); return no ? { state: 'declined', why: no.why } : { state: 'waiting' };
+};
+export const waiting = async sid => {
+  const [all, yes, no] = await Promise.all(['ask', 'paid', 'no'].map(t => listKeys(`${t}/${sid}/`))), done = new Set([...yes, ...no]);
+  return all.filter(k => !done.has(k));
 };
 
 // Names and numbers for the organiser; names only for Aachar. The page says what it already has.

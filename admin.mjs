@@ -1,6 +1,6 @@
 // Organiser's page: members, payments, session details and past sessions.
-import { json, isLogin, session, change, newSession, publicState, KEEP, read, addNew, remove, listKeys, makeCode, cleanCode, text, people, here, clearHere, settle, payReady } from '../lib/core.mjs';
-const FIELDS = { title: 60, start: 16, items: 400, pay: 300, notice: 160, help: 20, email: 80, address: 200 };
+import { json, isLogin, session, change, newSession, publicState, KEEP, read, addNew, remove, listKeys, makeCode, cleanCode, text, people, here, clearHere, settle, payReady, approve, waiting } from '../lib/core.mjs';
+const FIELDS = { title: 60, start: 16, items: 400, pay: 300, notice: 160, help: 20, email: 80, address: 200, upi: 60, upiName: 50 };
 export default async req => {
   if (req.method !== 'POST') return json({ error: 'Not allowed' }, 405);
   if (!isLogin(req, 'admin')) return json({ error: 'Please log in again.' }, 401);
@@ -9,7 +9,7 @@ export default async req => {
   if (b.do === 'old' || b.do === 'erase') {
     if (!/^[0-9a-f]{10}$/.test(b.old) || b.old === s.id || !(await read('past/' + b.old))) return json({ error: 'Session not found.' }, 404);
     if (b.do === 'old') return json(await people(b.old, []));
-    for (const t of ['member', 'names', 'phone', 'order', 'paid']) { const ks = await listKeys(`${t}/${b.old}/`); for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(k => remove(`${t}/${b.old}/${k}`))); }
+    for (const t of ['member', 'names', 'phone', 'pass', 'order', 'paid', 'ask', 'no']) { const ks = await listKeys(`${t}/${b.old}/`); for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(k => remove(`${t}/${b.old}/${k}`))); }
     await change('past/' + b.old, {}, p => ({ ...p, erased: true }));
     return json({ ok: true });
   }
@@ -22,8 +22,18 @@ export default async req => {
     let code; do code = makeCode(); while (!(await addNew(`member/${s.id}/${code}`, person))); more.made = code;
   }
   if (b.do === 'remove') { const n = await listKeys(`names/${s.id}/${c}/`); await Promise.all([remove(`member/${s.id}/${c}`), remove(`phone/${s.id}/${c}`), ...n.map(k => remove(`names/${s.id}/${c}/${k}`))]); }
-  if (b.do === 'reset') await remove(`phone/${s.id}/${c}`);
+  // "pass" lets this one family in even after Aachar has closed entry.
+  if (b.do === 'reset' && await read(`member/${s.id}/${c}`)) { await addNew(`pass/${s.id}/${c}`, { at: new Date().toISOString() }); await remove(`phone/${s.id}/${c}`); }
+  if (b.do === 'approve' || b.do === 'decline') {
+    if (!/^[0-9a-f]{16}$/.test(b.ask) || !(await read(`ask/${s.id}/${b.ask}`))) return json({ error: 'This request was not found. Reload the page.' }, 404);
+    const [yes, no] = await Promise.all([read(`paid/${s.id}/${b.ask}`), read(`no/${s.id}/${b.ask}`)]);
+    if (b.do === 'approve') { if (no) return json({ error: 'This request was already declined. Ask the member to send it again.' }, 409); more.made = await approve(s.id, b.ask); }
+    else if (yes) return json({ error: 'This request was already approved. To undo it, use Remove in the member list.' }, 409);
+    else if (!no) { const o = await read(`ask/${s.id}/${b.ask}`); await addNew(`no/${s.id}/${b.ask}`, { why: text(b.why, 160) || 'The payment was not found.', at: new Date().toISOString() }); if (o.refKey) await remove(o.refKey); }
+  }
   if (b.do === 'save') {
+    if (b.upi && !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(text(b.upi, 60))) return json({ error: 'Please check the UPI ID. It looks like name@bank.' }, 400);
+    if (b.help && text(b.help, 20).replace(/\D/g, '').length < 10) return json({ error: 'Please enter the full WhatsApp number for help.' }, 400);
     if (b.start && !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(b.start)) return json({ error: 'Please check the date and time.' }, 400);
     await change('session', newSession(), x => { for (const k in FIELDS) if (k in b) x[k] = text(b[k], FIELDS[k]); if ('fee' in b) x.fee = Math.min(100000, Math.max(0, Math.round(Number(b.fee)) || 0)); if ('max' in b) x.max = Math.min(2000, Math.max(1, Math.round(Number(b.max)) || 50)); return x; });
     s = await session();
@@ -34,12 +44,15 @@ export default async req => {
   }
   if (b.do === 'new') {
     if (s.stage === 'live') return json({ error: 'The session is live. End it first.' }, 409);
+    const left = (await waiting(s.id)).length; if (left) return json({ error: `${left} payment${left > 1 ? 's are' : ' is'} still waiting. Approve or decline first.` }, 409);
     const all = Object.values((await people(s.id, [])).recs).filter(p => p.at);
     if (all.length) await addNew('past/' + s.id, { title: s.title, start: s.start, families: all.length, people: all.reduce((t, p) => t + p.heads, 0), amount: all.reduce((t, p) => t + (p.amount || 0), 0), at: new Date().toISOString() });
     const old = s; await change('session', newSession(), x => { if (x.id !== old.id) return x; const n = newSession(); for (const k of KEEP) n[k] = old[k]; return n; });
     await clearHere(old.id); s = await session();
   }
-  const [p, used, h] = await Promise.all([people(s.id, b.id === s.id ? b.have : []), listKeys(`phone/${s.id}/`), here(s.id)]);
-  return json({ state: { ...publicState(s), max: s.max }, ...more, ...p, used, here: h });
+  const same = b.id === s.id, [p, used, h, asks] = await Promise.all([people(s.id, same ? b.have : []), listKeys(`phone/${s.id}/`), here(s.id), waiting(s.id)]);
+  const seen = new Set(same && Array.isArray(b.haveAsks) ? b.haveAsks : []), askRecs = {};
+  await Promise.all(asks.filter(k => !seen.has(k)).slice(0, 200).map(async k => { const o = await read(`ask/${s.id}/${k}`); if (o) { const { device, refKey, ...safe } = o; askRecs[k] = safe; } }));
+  return json({ state: { ...publicState(s), max: s.max }, ...more, ...p, used, here: h, asks, askRecs });
 };
 export const config = { path: '/organiser-data' };

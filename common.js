@@ -5,9 +5,9 @@ const load = k => { try { return localStorage.getItem(k); } catch { return null;
 const el = (t, x, c) => { const e = document.createElement(t); if (x != null) e.textContent = x; if (c) e.className = c; return e; };
 const rs = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 const many = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-const post = async (path, body, login) => {
+const post = async (path, body, login, stay) => {
   let r;
-  try { r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...(login ? { authorization: 'Bearer ' + login } : {}) }, body: JSON.stringify(body) }); }
+  try { r = await fetch(path, { method: 'POST', keepalive: !!stay, headers: { 'content-type': 'application/json', ...(login ? { authorization: 'Bearer ' + login } : {}) }, body: JSON.stringify(body) }); }
   catch { throw Object.assign(new Error('No internet connection. Please check it and try again.'), { net: true }); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(d.error || (r.status === 429 ? 'Too many tries. Please wait one minute.' : 'Something went wrong. Please try again.')), { status: r.status, out: d.out });

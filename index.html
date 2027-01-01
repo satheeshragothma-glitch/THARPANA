@@ -5,7 +5,10 @@
 <p class="note notice" hidden></p><p class="err" id="err" role="alert" hidden></p><p class="st" id="info" role="status" hidden></p>
 <form id="reg" hidden><h2>Join the tharpana</h2><div class="qty"><span>How many people will perform?</span><button type="button" id="less" aria-label="One fewer">−</button><b id="heads" aria-live="polite">1</b><button type="button" id="more" aria-label="One more">+</button></div><div id="names" style="display:grid;gap:12px"></div>
 <label>Gotra, if you wish Aachar to see it<input id="gotra" maxlength="40" autocomplete="off"></label><label>WhatsApp number<input id="phone" type="tel" maxlength="20" autocomplete="tel"></label>
-<div class="total"><span id="sum1"></span><b id="sum2"></b></div><button class="go" id="payb">Pay and join</button><small>UPI, cards and net banking, through Razorpay. Aachar sees your names and gotra. The organiser also sees your number and payment. By paying you accept the <a href="policies.html">terms and refund policy</a>.</small></form>
+<div class="total"><span id="sum1"></span><b id="sum2"></b></div><button class="go" id="payb">Pay and join</button><small><span id="how"></span> Aachar sees your names and gotra. The organiser also sees your number and payment. By paying you accept the <a href="policies.html">terms and refund policy</a>.</small></form>
+<form id="upi" hidden><h2>Pay <span class="usum"></span></h2><p id="uwho"></p><div class="card"><p>1. Pay exactly <b class="usum"></b> to this UPI ID:</p><p class="mine" id="uid" style="font-weight:700"></p><p id="uname"></p><div class="row"><button type="button" id="ucopy">Copy UPI ID</button><a class="btn" id="uopen">Open my UPI app</a></div><details><summary>Scan from another phone</summary><div id="qr" style="max-width:230px;margin:auto"></div></details><small>If your UPI app refuses the button, open the app yourself and paste the UPI ID.</small></div>
+<div class="card"><label>2. Type the UPI reference number<input id="uref" maxlength="40" autocomplete="off" spellcheck="false"></label><small>It is on the payment receipt, usually 12 digits. GPay calls it “UPI transaction ID”. PhonePe and Paytm call it “UTR” or “UPI Ref No”.</small></div><p class="err" id="uerr" role="alert" hidden></p><button class="go" id="usend">I have paid</button><button type="button" class="quiet" id="uback">Change my details</button><small>Never share your UPI PIN or OTP with anyone. We will not ask for them.</small></form>
+<div id="asked" class="card" hidden><h2>Waiting for the organiser</h2><p id="askedt" style="white-space:pre-line"></p><p class="st" role="status" id="askeds">The organiser is checking your payment.</p><p>Keep this page open and you will be let in by itself. You can also close it: your link will come on WhatsApp.</p></div>
 <details id="codebox"><summary>I already have a code</summary><form id="f"><label for="code">Your personal code</label><input class="big" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go" id="join">Join</button></form></details>
 <div id="manual"><h2>To get a code</h2><p id="fee"></p><p id="pay"></p></div><div><h2>Keep ready</h2><ul class="items"></ul></div><a class="btn help" target="_blank" rel="noopener" hidden>Ask for help on WhatsApp</a></div>
 <footer><a href="policies.html">About, contact, terms, refunds and privacy</a></footer></div>
@@ -17,12 +20,12 @@
 <a class="btn help" target="_blank" rel="noopener" hidden>Ask for help on WhatsApp</a><button class="quiet" id="leave">Use a different code</button></div></div>
 <div id="live" hidden><div class="vid" id="vid"><div id="v"></div><p id="gap" role="status">Connecting to the video…</p></div><div class="in"><button class="go" id="hear" hidden>Tap here to hear</button><p class="note notice" hidden></p><div class="cue" id="cue" aria-live="polite"></div><div class="card" id="famcard" hidden><h2>My family names</h2><p class="mine" id="famshow"></p></div><div class="row"><button id="snd">Turn sound off</button><button id="lite">Sound only</button><button id="full">Full screen</button><a class="btn help" target="_blank" rel="noopener" hidden>Get help</a></div><small>Only Aachar is seen and heard. Your camera and microphone are off. If the video stops often, choose “Sound only”.</small></div></div>
 <div id="end" hidden><img class="art" src="art.svg" alt=""><div class="in"><h1>The tharpana is complete</h1><p>Thank you for joining, <span id="who2"></span>.</p><div class="card" id="rec"><h2>Your receipt</h2><p id="rtext" style="white-space:pre-line"></p><a class="btn" id="rsave" target="_blank" rel="noopener">Save on WhatsApp</a></div><a class="btn help" target="_blank" rel="noopener" hidden>Contact the organiser</a></div></div>
-</main><script src="common.js"></script><script src="agora.js"></script><script>
+</main><script src="common.js"></script><script src="qr.js"></script><script src="agora.js"></script><script>
 {
 let device = load('device'); if (!device) { device = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); save('device', device); }
-let s = null, me = null, code = load('code') || '', inside = false, client = null, joining = false, muted = false, lite = false, heard = 0, timer = 0, audio = null, sid = null, seen = 0, heads = 1, due = null, paying = false, shown = '';
+let s = null, me = null, code = load('code') || '', inside = false, client = null, joining = false, muted = false, lite = false, heard = 0, timer = 0, audio = null, sid = null, seen = 0, heads = 1, due = null, paying = false, shown = '', draft = null, asked = null, boxed = false;
 const linked = (location.hash.match(/c=([A-Za-z0-9]+)/) || [])[1]; if (linked) { code = linked.toUpperCase(); history.replaceState(null, '', location.pathname); $('codebox').open = true; }
-$('code').value = code; try { due = JSON.parse(load('due')); } catch {}
+$('code').value = code; for (const [k, f] of [['due', v => due = v], ['draft', v => draft = v], ['asked', v => asked = v]]) try { f(JSON.parse(load(k))); } catch {}
 const each = (c, f) => document.querySelectorAll(c).forEach(f), all = (c, t) => each(c, e => e.textContent = t);
 const say = (i, m) => { $(i).textContent = m || ''; $(i).hidden = !m; }, fail = m => { say('err', m); if (m) $('err').scrollIntoView({ block: 'center' }); };
 const inputs = (box, n, vals) => { while (box.children.length > n) box.lastChild.remove(); while (box.children.length < n) { const i = box.children.length, l = el('label', i ? `Name of person ${i + 1}` : 'Your name'), x = el('input'); x.maxLength = 60; x.required = true; if (!i) x.autocomplete = 'name'; x.value = vals?.[i] || ''; l.append(x); box.append(l); } };
@@ -33,9 +36,15 @@ const draw = () => {
   if (view !== shown) { shown = view; scrollTo(0, 0); } $('tag').hidden = view !== 'live'; if (!s) return;
   const closed = s.stage === 'ended' || (s.stage === 'live' && !s.late);
   all('.title', s.title); all('.when', whenText(s)); each('.notice', e => { e.textContent = s.notice; e.hidden = !s.notice; }); each('.help', e => { e.hidden = !s.help; e.href = waLink(s.help, `Namaskara, I need help with ${s.title}.` + (inside ? ` My code is ${code}.` : '')); });
-  $('testing').hidden = !(s.online && s.testing); $('reg').hidden = !s.online || closed || !!(due && !due.late); $('manual').hidden = s.online || closed; if (!s.online) $('codebox').open = true;
-  if (!inside && !(due && !due.late)) say('info', closed ? (s.stage === 'ended' ? 'This session is over. Please check here for the next one.' : 'Entry is closed. The tharpana has begun.') : s.stage === 'live' ? 'The tharpana has begun. You can still join now.' : '');
-  $('heads').textContent = heads; inputs($('names'), heads); $('sum1').textContent = `${rs(s.fee)} × ${heads}`; $('sum2').textContent = rs(s.fee * heads); $('payb').textContent = paying ? 'Please wait…' : `Pay ${rs(s.fee * heads)} and join`; $('payb').disabled = paying;
+  $('testing').hidden = !(s.online && s.testing); if (draft && draft.id !== s.id && !asked) { draft = null; save('draft', null); }
+  const pay = s.byUpi && !!draft && !asked && s.stage !== 'ended', form = s.online || s.byUpi; $('upi').hidden = !pay; $('asked').hidden = !asked;
+  $('reg').hidden = !form || closed || pay || !!asked || !!(due && !due.late); $('manual').hidden = form || closed; if (!boxed) { boxed = true; if (!form) $('codebox').open = true; }
+  $('how').textContent = s.online ? 'UPI, cards and net banking, through Razorpay.' : 'You pay by UPI on the next screen.';
+  if (pay) { const sum = draft.fee * draft.heads, link = `upi://pay?pa=${s.upi}&pn=${encodeURIComponent(s.upiName || 'Tharpana')}&am=${sum}.00&cu=INR&tn=${encodeURIComponent('Tharpana ' + draft.names[0].slice(0, 20))}`; all('.usum', rs(sum)); $('uwho').textContent = `${draft.names.join(', ')} (${many(draft.heads, 'person', 'people')})`; $('uid').textContent = s.upi; $('uname').textContent = s.upiName ? 'Name in the UPI app: ' + s.upiName : ''; $('uopen').href = link; $('uopen').hidden = !matchMedia('(pointer: coarse)').matches;
+    if ($('qr').dataset.l !== link) { $('qr').dataset.l = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); } }
+  if (asked) $('askedt').textContent = `${asked.names.join(', ')}\nPaid: ${rs(asked.sum)}\nUPI reference: ${asked.ref}`;
+  if (!inside && !(due && !due.late)) say('info', asked || pay ? '' : closed ? (s.stage === 'ended' ? 'This session is over. Please check here for the next one.' : 'Entry is closed. The tharpana has begun.') : s.stage === 'live' ? 'The tharpana has begun. You can still join now.' : '');
+  $('heads').textContent = heads; inputs($('names'), heads); $('sum1').textContent = `${rs(s.fee)} × ${heads}`; $('sum2').textContent = rs(s.fee * heads); $('payb').textContent = paying ? 'Please wait…' : s.byUpi ? `Next: pay ${rs(s.fee * heads)}` : `Pay ${rs(s.fee * heads)} and join`; $('payb').disabled = paying;
   $('fee').textContent = s.fee ? 'Fee per head: ' + rs(s.fee) : ''; $('pay').textContent = s.pay; $('cue').textContent = CUES[s.cue] || '';
   const items = s.items.split('\n').map(t => t.trim()).filter(Boolean); each('.items', u => u.replaceChildren(...items.map(t => el('li', t))));
   if ($('ticks').dataset.t !== s.items) { $('ticks').dataset.t = s.items; $('ticks').replaceChildren(...items.map(t => { const l = el('label', null, 'check'), c = el('input'); c.type = 'checkbox'; l.append(c, t); return l; })); }
@@ -60,8 +69,8 @@ const watch = async v => {
 };
 const enter = async more => {
   if (joining) return; joining = true; let ok = false;
-  try { const d = await post('/join', { code, device, ...more }), first = !inside; s = d.state; sid = s.id; me = d; inside = ok = true; seen = Date.now(); save('code', code); fail(''); $('net').textContent = 'Waiting for Aachar.'; draw(); if (first) names(!d.names.length); awake(); clearTimeout(timer); timer = setTimeout(tick, 4000 + Math.random() * 3000); if (d.video) await watch(d.video); else if (client) await stop(); }
-  catch (e) { if (e.out) { save('code', null); await out(e.message); } else if (more) say('nerr', e.message); else if (inside) { $('net').textContent = e.message; gap(e.message); } else fail(e.message); }
+  try { const d = await post('/join', { code, device, ...more }), first = !inside; s = d.state; sid = s.id; me = d; inside = ok = true; seen = Date.now(); save('code', code); asked = draft = null; save('asked', null); save('draft', null); fail(''); $('net').textContent = 'Waiting for Aachar.'; draw(); if (first) names(!d.names.length); awake(); clearTimeout(timer); timer = setTimeout(tick, 4000 + Math.random() * 3000); if (d.video) await watch(d.video); else if (client) await stop(); }
+  catch (e) { if (e.out) { save('code', null); if (asked) { asked = null; save('asked', null); } await out(e.message); } else if (more) say('nerr', e.message); else if (inside) { $('net').textContent = e.message; gap(e.message); } else fail(e.message); }
   joining = false; return ok;
 };
 // A payment is remembered on this phone until we know its result, even if the page is closed.
@@ -81,6 +90,9 @@ const checkout = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no
 $('reg').onsubmit = async e => { e.preventDefault(); if (paying) return; const list = got($('names')), phone = $('phone').value.trim(); fail('');
   if (list.some(x => !x)) return fail('Please enter the name of each person.'); if (phone.replace(/\D/g, '').length < 10) return fail('Please enter your full WhatsApp number.');
   paying = true; draw();
+  if (s.byUpi) { const d = { id: s.id, fee: s.fee, heads, names: list, gotra: $('gotra').value.trim(), phone };
+    try { await post('/ask', { do: 'room', device, ...d }); draft = d; save('draft', JSON.stringify(d)); paying = false; draw(); $('upi').scrollIntoView(); }
+    catch (x) { paying = false; draw(); fail(x.message); if (x.status === 409) fetch('/state').then(r => r.json()).then(n => { s = n; draw(); }).catch(() => {}); } return; }
   try { await checkout(); const o = await post('/pay', { do: 'start', device, id: s.id, fee: s.fee, heads, names: list, gotra: $('gotra').value, phone });
     const hold = closed => { due = { order: o.order, session: o.session, at: Date.now(), closed }; save('due', JSON.stringify(due)); };
     due = null; let done = false; save('due', JSON.stringify({ order: o.order, session: o.session, at: Date.now(), closed: true }));
@@ -88,15 +100,30 @@ $('reg').onsubmit = async e => { e.preventDefault(); if (paying) return; const l
       handler: r => { done = true; paying = false; hold(false); say('info', 'Checking your payment…'); draw(); follow({ payment: r.razorpay_payment_id, signature: r.razorpay_signature }); },
       modal: { ondismiss: () => { if (done) return; paying = false; hold(true); say('info', 'Checking your payment…'); draw(); follow(); } } }).open();
   } catch (x) { paying = false; draw(); fail(x.message); } };
+$('ucopy').onclick = async () => { try { await navigator.clipboard.writeText(s.upi); $('ucopy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('uid')); $('ucopy').textContent = 'Press and hold to copy'; } setTimeout(() => $('ucopy').textContent = 'Copy UPI ID', 2500); };
+$('uback').onclick = () => { const d = draft; draft = null; save('draft', null); heads = d.heads; say('uerr', ''); draw(); inputs($('names'), heads); [...$('names').querySelectorAll('input')].forEach((x, i) => x.value = d.names[i] || ''); $('gotra').value = d.gotra; $('phone').value = d.phone; };
+$('upi').onsubmit = async e => { e.preventDefault(); const ref = $('uref').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); say('uerr', ''); if (ref.length < 8) return say('uerr', 'Please type the UPI reference number from your payment receipt. It usually has 12 digits.'); if ($('usend').disabled) return;
+  $('usend').disabled = true; $('usend').textContent = 'Sending…';
+  try { const r = await post('/ask', { do: 'send', device, ...draft, ref }); asked = { ...r, ref, sum: draft.fee * draft.heads, names: draft.names }; save('asked', JSON.stringify(asked)); $('uref').value = ''; draw(); $('asked').scrollIntoView({ block: 'center' }); awake(); clearTimeout(timer); timer = setTimeout(tick, 3000); } catch (x) { say('uerr', x.message); }
+  $('usend').disabled = false; $('usend').textContent = 'I have paid'; };
+// Has the organiser approved yet?
+const answer = async () => { const a = asked; if (!a) return; const r = await post('/ask', { do: 'check', device, session: a.session, ask: a.ask }); if (asked !== a || inside) return;
+  const end = m => { asked = null; save('asked', null); draw(); fail(m); };
+  if (r.state === 'waiting') $('askeds').textContent = 'The organiser is checking your payment.';
+  else if (a.session !== s.id) { draft = null; end('That session is over. If you paid and could not join, please contact the organiser.'); }
+  else if (r.state === 'approved') { code = r.code; await enter(); if (!inside && !code) asked = null; }
+  else if (r.state === 'declined') end(`The organiser could not confirm your payment: ${r.why} Please check the reference number and send it again, or contact the organiser. Do not pay twice.`);
+  else end('Your request was not found. Please contact the organiser.'); };
 const tick = async () => {
   try {
     if (!client || Date.now() - heard > 9000) { const r = await fetch('/state'); if (r.ok) { const n = await r.json(), behind = inside && n.id === sid && s?.stage === 'ended' && n.stage === 'live' && Date.now() - heard < 15000;
       if (!behind) { s = n; if (inside && n.id !== sid) { save('code', null); await out('This session is over. Please join the next one.'); } $('net').textContent = 'Waiting for Aachar.'; draw(); } } }
     if (due && !paying && !inside) await settle();
+    if (asked && !inside) await answer().catch(() => { $('askeds').textContent = 'No connection just now. Trying again…'; });
     if (inside && Date.now() - seen > 60000) { seen = Date.now(); try { await post('/here', { code, device }); } catch (e) { if (e.out) { save('code', null); await out(e.message); } } }
     if (inside && s.stage === 'live' && !client) await enter(); if (inside && s.stage !== 'live' && client) await stop();
-  } catch { $('net').textContent = 'No internet connection. Trying again…'; }
-  clearTimeout(timer); timer = setTimeout(tick, (inside ? 5000 : 12000) + Math.random() * 3000);
+  } catch { $('net').textContent = $('askeds').textContent = 'No internet connection. Trying again…'; }
+  clearTimeout(timer); timer = setTimeout(tick, (inside || asked ? 5000 : 12000) + Math.random() * 3000);
 };
 setInterval(() => { const d = startAt(s), t = d ? d - Date.now() : 0, n = Math.floor(t / 1000), c = $('count'); c.hidden = !(t > 0); if (t > 0) c.replaceChildren(...[[Math.floor(n / 86400), 'days'], [Math.floor(n / 3600) % 24, 'hours'], [Math.floor(n / 60) % 60, 'minutes'], [n % 60, 'seconds']].filter((x, i) => i || x[0]).map(([v, l]) => { const p = el('span', l); p.prepend(el('b', String(v).padStart(2, '0'))); return p; })); else if (d && s.stage === 'open') $('net').textContent = 'Aachar will begin shortly.'; }, 1000);
 $('less').onclick = () => { heads = Math.max(1, heads - 1); draw(); }; $('more').onclick = () => { heads = Math.min(10, heads + 1); draw(); };
