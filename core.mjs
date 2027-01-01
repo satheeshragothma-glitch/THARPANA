@@ -139,19 +139,22 @@ export const clearHere = sid => hereStore(sid).deleteAll().catch(() => {});
 // ok = seeing or hearing Aachar, host = connected but nothing is coming from Aachar, own = the member's own connection is down.
 const extend = (segs, now, kind, gap) => {
   const last = segs.at(-1);
-  if (last && now - last[1] <= gap) { last[1] = now; if (last[2] !== kind && segs.length < 300) segs.push([now, now, kind]); }
+  if (last && now - last[1] <= gap) { last[1] = Math.max(last[1], now); if (last[2] !== kind && segs.length < 300) segs.push([now, now, kind]); }
   else if (segs.length < 300) segs.push([now, now, kind]);
   return segs;
 };
+// Written with "change", so that two reports arriving together are both kept.
 export const attend = async (s, code, { kind, left, said }) => {
-  const k = `att/${s.id}/${code}`, now = Date.now(), a = (await read(k)) || { segs: [] }; let save = false;
-  const open = s.stage === 'live' || (s.stage === 'ended' && s.endAt && now - s.endAt < 180000);
-  if (open && s.liveAt && ['ok', 'host', 'own'].includes(kind)) { extend(a.segs, s.endAt ? Math.min(now, s.endAt) : now, kind, 150000); a.left = left && s.stage === 'live' ? now : 0; save = true; }
-  if (['yes', 'no'].includes(said)) { a.said = said; save = true; }
-  if (save) await put(k, a);
+  const now = Date.now(), seen = s.liveAt && (s.stage === 'live' || (s.stage === 'ended' && s.endAt && now - s.endAt < 180000)) && ['ok', 'host', 'own'].includes(kind), told = ['yes', 'no'].includes(said);
+  if (!seen && !told) return;
+  await change(`att/${s.id}/${code}`, { segs: [] }, a => {
+    if (seen) { extend(a.segs, s.endAt ? Math.min(now, s.endAt) : now, kind, 150000); a.left = left && s.stage === 'live' ? now : 0; }
+    if (told) a.said = said;
+    return a;
+  });
 };
-export const onAir = async s => { if (s.stage !== 'live') return; const k = 'air/' + s.id; await put(k, extend((await read(k)) || [], Date.now(), 'ok', 60000)); };
-const readAll = async prefix => { const ks = await listKeys(prefix), o = {}; for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(async k => { o[k] = await read(prefix + k); })); return o; };
+export const onAir = async s => { if (s.stage === 'live') await change('air/' + s.id, [], a => extend(a, Date.now(), 'ok', 60000)); };
+export const readAll = async prefix => { const ks = await listKeys(prefix), o = {}; for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(async k => { o[k] = await read(prefix + k); })); return o; };
 export const attendance = async (sid, info) => {
   const [members, atts, phones, refunds, air] = await Promise.all([listKeys(`member/${sid}/`), readAll(`att/${sid}/`), listKeys(`phone/${sid}/`), readAll(`refund/${sid}/`), read('air/' + sid)]);
   const from = info.liveAt || 0, to = info.endAt || Date.now(), span = from ? Math.max(1, to - from) : 0, entered = new Set(phones), rows = {};

@@ -20,6 +20,8 @@ const startAt = s => s?.start ? new Date(s.start + ':00+05:30') : null;
 const whenText = s => { const d = startAt(s); if (!d || isNaN(d)) return ''; const f = z => new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: z }).format(d);
   const a = f('Asia/Kolkata'), b = f(undefined); return a === b ? a : `${a} India time (${b} for you)`; };
 const phoneNo = p => { let n = String(p || '').replace(/\D/g, ''); if (n.length === 11 && n[0] === '0') n = n.slice(1); return n.length === 10 ? '91' + n : n; };
+// Catches a wrong digit count or an Indian mobile number that cannot exist.
+const badPhone = p => { const n = phoneNo(p); return n.length < 10 || n.length > 15 || (n.startsWith('91') && !/^91[6-9]\d{9}$/.test(n)) ? 'Please check the WhatsApp number. An Indian number has 10 digits. Outside India, start with the country code.' : ''; };
 const waLink = (p, t) => `https://wa.me/${phoneNo(p)}?text=` + encodeURIComponent(t);
 // Attendance list, the same for Aachar and the organiser. The organiser's page adds a refund choice.
 const VERDICT = { ours: ['Problem on our side', 'Refund or next session'], check: ['Connection trouble, please check', 'Speak to the member'], full: ['Attended fully', 'No refund needed'], late: ['Joined late', 'No refund needed'], early: ['Left early on their own', 'No refund needed'], absent: ['Paid but did not attend', 'No refund needed'], none: ['Waiting, tharpana not started', 'Decide after the session'] };
@@ -33,5 +35,5 @@ const showAtt = (box, a, list, extra) => {
 // Joins new records to the ones this page already has, and gives one list of families.
 const merge = (old, d) => { const box = {}; for (const k of d.keys) { const v = d.recs[k] || (old?.id === d.state?.id ? old?.box[k] : null); if (v) box[k] = v; }
   const list = Object.keys(box).filter(k => k[0] === 'm').map(k => { const code = k.slice(2), n = Object.keys(box).filter(x => x.startsWith('n/' + code + '/')).sort((a, b) => a.split('/')[2] - b.split('/')[2]).pop(), m = box[k], w = n ? box[n] : m;
-    return { ...m, code, names: w.names?.length ? w.names : [m.name], gotra: w.gotra || '', here: (d.here || []).includes(code) }; });
+    return { ...m, code, phone: d.nums?.[code] || m.phone, names: w.names?.length ? w.names : [m.name], gotra: w.gotra || '', here: (d.here || []).includes(code) }; });
   return { id: d.state?.id, box, list }; };

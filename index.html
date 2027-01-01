@@ -40,7 +40,7 @@ const draw = () => {
   const pay = s.byUpi && !!draft && !asked && s.stage !== 'ended', form = s.online || s.byUpi; $('upi').hidden = !pay; $('asked').hidden = !asked;
   $('reg').hidden = !form || closed || pay || !!asked || !!(due && !due.late); $('manual').hidden = form || closed; if (!boxed) { boxed = true; if (!form) $('codebox').open = true; }
   $('how').textContent = s.online ? 'UPI, cards and net banking, through Razorpay.' : 'You pay by UPI on the next screen.';
-  if (pay) { const sum = draft.fee * draft.heads, link = `upi://pay?pa=${s.upi}&pn=${encodeURIComponent(s.upiName || 'Tharpana')}&am=${sum}.00&cu=INR&tn=${encodeURIComponent('Tharpana ' + draft.names[0].slice(0, 20))}`; all('.usum', rs(sum)); $('uwho').textContent = `${draft.names.join(', ')} (${many(draft.heads, 'person', 'people')})`; $('uid').textContent = s.upi; $('uname').textContent = s.upiName ? 'Name in the UPI app: ' + s.upiName : ''; $('uopen').href = link; $('uopen').hidden = !matchMedia('(pointer: coarse)').matches;
+  if (pay) { const sum = draft.fee * draft.heads, link = `upi://pay?pa=${s.upi}&pn=${encodeURIComponent(s.upiName || 'Tharpana')}&am=${sum}.00&cu=INR&tn=${encodeURIComponent('Tharpana ' + draft.names[0].slice(0, 20))}`; all('.usum', rs(sum)); $('uwho').textContent = `${draft.names.join(', ')} (${many(draft.heads, 'person', 'people')}). Your link will come on WhatsApp to ${draft.phone}. If this number is wrong, go back and change it.`; $('uid').textContent = s.upi; $('uname').textContent = s.upiName ? 'Name in the UPI app: ' + s.upiName : ''; $('uopen').href = link; $('uopen').hidden = !matchMedia('(pointer: coarse)').matches;
     if ($('qr').dataset.l !== link) { $('qr').dataset.l = link; const q = qrcode(0, 'M'); q.addData(link); q.make(); $('qr').innerHTML = q.createSvgTag({ scalable: true, margin: 2 }); } }
   if (asked) $('askedt').textContent = `${asked.names.join(', ')}\nPaid: ${rs(asked.sum)}\nUPI reference: ${asked.ref}`;
   if (!inside && !(due && !due.late)) say('info', asked || pay ? '' : closed ? (s.stage === 'ended' ? 'This session is over. Please check here for the next one.' : 'Entry is closed. The tharpana has begun.') : s.stage === 'live' ? 'The tharpana has begun. You can still join now.' : '');
@@ -93,7 +93,7 @@ const wait = i => new Promise(r => setTimeout(r, i));
 const follow = async extra => { for (let i = 0; due && !due.late && i < 12; i++) { await settle(i ? {} : extra); if (due) await wait(3000); } };
 const checkout = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no) => { const x = el('script'); x.src = 'https://checkout.razorpay.com/v1/checkout.js'; x.onload = ok; x.onerror = () => { x.remove(); no(new Error('The payment page could not open. Please check your internet and try again.')); }; document.head.append(x); });
 $('reg').onsubmit = async e => { e.preventDefault(); if (paying) return; const list = got($('names')), phone = $('phone').value.trim(); fail('');
-  if (list.some(x => !x)) return fail('Please enter the name of each person.'); if (phone.replace(/\D/g, '').length < 10) return fail('Please enter your full WhatsApp number.');
+  if (list.some(x => !x)) return fail('Please enter the name of each person.'); if (badPhone(phone)) return fail(badPhone(phone));
   paying = true; draw();
   if (s.byUpi) { const d = { id: s.id, fee: s.fee, heads, names: list, gotra: $('gotra').value.trim(), phone };
     try { await post('/ask', { do: 'room', device, ...d }); draft = d; save('draft', JSON.stringify(d)); paying = false; draw(); $('upi').scrollIntoView(); }
@@ -108,9 +108,9 @@ $('reg').onsubmit = async e => { e.preventDefault(); if (paying) return; const l
 $('ucopy').onclick = async () => { try { await navigator.clipboard.writeText(s.upi); $('ucopy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('uid')); $('ucopy').textContent = 'Press and hold to copy'; } setTimeout(() => $('ucopy').textContent = 'Copy UPI ID', 2500); };
 $('uback').onclick = () => { const d = draft; draft = null; save('draft', null); heads = d.heads; say('uerr', ''); draw(); inputs($('names'), heads); [...$('names').querySelectorAll('input')].forEach((x, i) => x.value = d.names[i] || ''); $('gotra').value = d.gotra; $('phone').value = d.phone; };
 $('upi').onsubmit = async e => { e.preventDefault(); const ref = $('uref').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); say('uerr', ''); if (ref.length < 8) return say('uerr', 'Please type the UPI reference number from your payment receipt. It usually has 12 digits.'); if ($('usend').disabled) return;
-  $('usend').disabled = true; $('usend').textContent = 'Sending…';
-  try { const r = await post('/ask', { do: 'send', device, ...draft, ref }); asked = { ...r, ref, sum: draft.fee * draft.heads, names: draft.names }; save('asked', JSON.stringify(asked)); $('uref').value = ''; draw(); $('asked').scrollIntoView({ block: 'center' }); awake(); clearTimeout(timer); timer = setTimeout(tick, 3000); } catch (x) { say('uerr', x.message); }
-  $('usend').disabled = false; $('usend').textContent = 'I have paid'; };
+  const dr = draft; if (!dr) return; $('usend').disabled = $('uback').disabled = true; $('usend').textContent = 'Sending…';
+  try { const r = await post('/ask', { do: 'send', device, ...dr, ref }); asked = { ...r, ref, sum: dr.fee * dr.heads, names: dr.names }; save('asked', JSON.stringify(asked)); $('uref').value = ''; draw(); $('asked').scrollIntoView({ block: 'center' }); awake(); clearTimeout(timer); timer = setTimeout(tick, 3000); } catch (x) { say('uerr', x.message); }
+  $('usend').disabled = $('uback').disabled = false; $('usend').textContent = 'I have paid'; };
 // Has the organiser approved yet?
 const answer = async () => { const a = asked; if (!a) return; const r = await post('/ask', { do: 'check', device, session: a.session, ask: a.ask }); if (asked !== a || inside) return;
   const end = m => { asked = null; save('asked', null); draw(); fail(m); };
