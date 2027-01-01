@@ -1,5 +1,5 @@
 // Organiser's page: members, payments, session details and past sessions.
-import { json, isLogin, session, change, newSession, publicState, KEEP, read, addNew, remove, listKeys, makeCode, cleanCode, text, people, here, clearHere, settle, payReady, approve, waiting } from '../lib/core.mjs';
+import { json, isLogin, session, change, newSession, publicState, KEEP, read, addNew, remove, listKeys, makeCode, cleanCode, text, people, here, clearHere, settle, payReady, approve, waiting, put, attendance } from '../lib/core.mjs';
 const FIELDS = { title: 60, start: 16, items: 400, pay: 300, notice: 160, help: 20, email: 80, address: 200, upi: 60, upiName: 50 };
 export default async req => {
   if (req.method !== 'POST') return json({ error: 'Not allowed' }, 405);
@@ -8,14 +8,18 @@ export default async req => {
   if (b.do === 'past') return json({ past: (await Promise.all((await listKeys('past/')).map(async k => ({ id: k, ...(await read('past/' + k)) })))).sort((x, y) => y.at.localeCompare(x.at)) });
   if (b.do === 'old' || b.do === 'erase') {
     if (!/^[0-9a-f]{10}$/.test(b.old) || b.old === s.id || !(await read('past/' + b.old))) return json({ error: 'Session not found.' }, 404);
-    if (b.do === 'old') return json(await people(b.old, []));
-    for (const t of ['member', 'names', 'phone', 'pass', 'order', 'paid', 'ask', 'no']) { const ks = await listKeys(`${t}/${b.old}/`); for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(k => remove(`${t}/${b.old}/${k}`))); }
+    if (b.do === 'old') return json({ ...(await people(b.old, [])), attendance: await attendance(b.old, await read('past/' + b.old)) });
+    for (const t of ['member', 'names', 'phone', 'pass', 'order', 'paid', 'ask', 'no', 'att', 'refund']) { const ks = await listKeys(`${t}/${b.old}/`); for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(k => remove(`${t}/${b.old}/${k}`))); }
+    await remove('air/' + b.old);
     await change('past/' + b.old, {}, p => ({ ...p, erased: true }));
     return json({ ok: true });
   }
   // The page names the session it is showing, so an old tab cannot change a newer session.
   if (b.do !== 'look' && b.id !== s.id) return json({ error: 'A newer session has started. Reload this page.' }, 409);
   const c = cleanCode(b.code);
+  if (b.do === 'fault') { await change('session', newSession(), x => { if (x.id === s.id) x.fault = !!b.on; return x; }); s = await session(); }
+  if (b.do === 'refund' && await read(`member/${s.id}/${c}`)) await (['Refunded', 'Next session', 'No refund'].includes(b.what) ? put(`refund/${s.id}/${c}`, { what: b.what, at: new Date().toISOString() }) : remove(`refund/${s.id}/${c}`));
+  if (['attendance', 'fault', 'refund'].includes(b.do)) more.attendance = await attendance(s.id, s);
   if (b.do === 'add') {
     const name = text(b.name, 60); if (!name) return json({ error: 'Please enter the name.' }, 400);
     const person = { name, heads: Math.min(10, Math.max(1, Math.round(Number(b.heads)) || 1)), phone: text(b.phone, 20).replace(/[^\d+]/g, ''), amount: Math.max(0, Number(b.amount) || 0), ref: text(b.ref, 40), at: new Date().toISOString() };
@@ -46,7 +50,7 @@ export default async req => {
     if (s.stage === 'live') return json({ error: 'The session is live. End it first.' }, 409);
     const left = (await waiting(s.id)).length; if (left) return json({ error: `${left} payment${left > 1 ? 's are' : ' is'} still waiting. Approve or decline first.` }, 409);
     const all = Object.values((await people(s.id, [])).recs).filter(p => p.at);
-    if (all.length) await addNew('past/' + s.id, { title: s.title, start: s.start, families: all.length, people: all.reduce((t, p) => t + p.heads, 0), amount: all.reduce((t, p) => t + (p.amount || 0), 0), at: new Date().toISOString() });
+    if (all.length) await addNew('past/' + s.id, { title: s.title, start: s.start, liveAt: s.liveAt || 0, endAt: s.endAt || 0, fault: !!s.fault, families: all.length, people: all.reduce((t, p) => t + p.heads, 0), amount: all.reduce((t, p) => t + (p.amount || 0), 0), at: new Date().toISOString() });
     const old = s; await change('session', newSession(), x => { if (x.id !== old.id) return x; const n = newSession(); for (const k of KEEP) n[k] = old[k]; return n; });
     await clearHere(old.id); s = await session();
   }

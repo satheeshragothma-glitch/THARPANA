@@ -135,6 +135,47 @@ const slot = back => Math.floor(Date.now() / 120000) - back;
 export const mark = (sid, code) => hereStore(sid).set(`${slot(0)}/${code}`, '1');
 export const here = async sid => [...new Set((await Promise.all([0, 1].map(b => hereStore(sid).list({ prefix: slot(b) + '/' })))).flatMap(r => r.blobs.map(b => b.key.split('/')[1])))];
 export const clearHere = sid => hereStore(sid).deleteAll().catch(() => {});
+// Attendance. Each open phone reports about once a minute while the tharpana is live:
+// ok = seeing or hearing Aachar, host = connected but nothing is coming from Aachar, own = the member's own connection is down.
+const extend = (segs, now, kind, gap) => {
+  const last = segs.at(-1);
+  if (last && now - last[1] <= gap) { last[1] = now; if (last[2] !== kind && segs.length < 300) segs.push([now, now, kind]); }
+  else if (segs.length < 300) segs.push([now, now, kind]);
+  return segs;
+};
+export const attend = async (s, code, { kind, left, said }) => {
+  const k = `att/${s.id}/${code}`, now = Date.now(), a = (await read(k)) || { segs: [] }; let save = false;
+  const open = s.stage === 'live' || (s.stage === 'ended' && s.endAt && now - s.endAt < 180000);
+  if (open && s.liveAt && ['ok', 'host', 'own'].includes(kind)) { extend(a.segs, s.endAt ? Math.min(now, s.endAt) : now, kind, 150000); a.left = left && s.stage === 'live' ? now : 0; save = true; }
+  if (['yes', 'no'].includes(said)) { a.said = said; save = true; }
+  if (save) await put(k, a);
+};
+export const onAir = async s => { if (s.stage !== 'live') return; const k = 'air/' + s.id; await put(k, extend((await read(k)) || [], Date.now(), 'ok', 60000)); };
+const readAll = async prefix => { const ks = await listKeys(prefix), o = {}; for (let i = 0; i < ks.length; i += 60) await Promise.all(ks.slice(i, i + 60).map(async k => { o[k] = await read(prefix + k); })); return o; };
+export const attendance = async (sid, info) => {
+  const [members, atts, phones, refunds, air] = await Promise.all([listKeys(`member/${sid}/`), readAll(`att/${sid}/`), listKeys(`phone/${sid}/`), readAll(`refund/${sid}/`), read('air/' + sid)]);
+  const from = info.liveAt || 0, to = info.endAt || Date.now(), span = from ? Math.max(1, to - from) : 0, entered = new Set(phones), rows = {};
+  const gaps = []; let t = from; if (from) for (const [a, b] of [...(air || []), [to, to]]) { if (a - t > 60000) gaps.push([t, a]); t = Math.max(t, b); }
+  const lost = gaps.reduce((n, [a, b]) => n + b - a, 0), good = Math.max(1, span - lost);
+  for (const c of members) {
+    const a = atts[c] || { segs: [] }, sum = k => a.segs.reduce((n, [x, y, z]) => n + (z === k ? y - x : 0), 0), ok = sum('ok'), host = sum('host'), okSegs = a.segs.filter(x => x[2] === 'ok'), last = a.segs.at(-1);
+    const first = okSegs[0]?.[0], end = okSegs.at(-1)?.[1], slack = Math.max(.1 * good, Math.min(180000, .3 * good)), stayed = last && to - last[1] <= slack; let v;
+    // Left on their own before anything went wrong on our side.
+    const before = a.left && !gaps.some(g => g[0] <= last[1] + 60000);
+    if (!entered.has(c) && !a.segs.length) v = 'absent';
+    else if (info.fault || (from && (host >= Math.max(.1 * span, Math.min(120000, .3 * span)) || (last?.[2] === 'host' && !stayed) || (a.segs.length && !before && lost >= .2 * span)))) v = 'ours';
+    else if (!from) v = 'none';
+    else if (!a.segs.length) v = 'absent';
+    else if (!ok) v = 'check';
+    else if (good - ok <= slack) v = 'full';
+    else if (!stayed) v = a.left ? 'early' : 'check';
+    else if (first - from > slack && sum('own') < slack) v = 'late';
+    else v = 'check';
+    if (a.said === 'no' && ['full', 'early', 'late'].includes(v)) v = 'check';
+    rows[c] = { v, min: Math.round(ok / 60000), first, end, said: a.said, refund: refunds[c]?.what || '' };
+  }
+  return { liveAt: info.liveAt || 0, endAt: info.endAt || 0, fault: !!info.fault, min: Math.round(span / 60000), lost: Math.round(lost / 60000), gaps, rows };
+};
 export const cleanNames = (v, n) => (Array.isArray(v) ? v : []).slice(0, n).map(x => text(x, 60)).filter(Boolean);
 
 const key = role => createHmac('sha256', cert()).update('login:' + role + ':' + passwords()[role]).digest();

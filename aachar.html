@@ -6,7 +6,7 @@
 <button class="go" id="cam">1. Turn on camera and mic</button><button class="go" id="next" hidden>2. Go live</button>
 <div id="meter" hidden><small>Speak: this bar should move. You will not hear yourself.</small><div class="meter"><div id="lvl"></div></div></div>
 <div class="row" id="tools" hidden><button id="flip">Switch camera</button><button id="mic">Mute my mic</button></div>
-<button id="late" hidden></button><h2>Show on members' screens</h2><div class="row" id="cues"></div><small>Keep this page open and the screen on.</small></div></div><div class="in"><h2>Who is taking part</h2><div class="sum"><span><b id="n1">0</b>people here now</span><span><b id="n2">0</b>people registered</span></div><label>Find a name<input id="q" type="search" autocomplete="off"></label><small>A green dot means the phone is connected. It can take two to four minutes to change after someone leaves.</small><div id="who"></div></div></div></main>
+<button id="late" hidden></button><h2>Show on members' screens</h2><div class="row" id="cues"></div><small>Keep this page open and the screen on.</small></div></div><div class="in"><h2>Who is taking part</h2><div class="sum"><span><b id="n1">0</b>people here now</span><span><b id="n2">0</b>people registered</span></div><label>Find a name<input id="q" type="search" autocomplete="off"></label><small>A green dot means the phone is connected. It can take two to four minutes to change after someone leaves.</small><div id="who"></div><h2>Attendance</h2><p>See who attended fully, who left and who did not come.</p><div class="row"><button id="att">Show attendance</button><button class="quiet" id="fault">Problem on our side</button></div><div id="attlist"></div></div></div></main>
 <script src="common.js"></script><script src="agora.js"></script><script>
 {
 let login = load('hostLogin'), s = null, client = null, a = null, v = null, face = 'user', onAir = false, busy = false, mic = true, msg = '', net = '', fam = null, endAsk = 0;
@@ -50,6 +50,11 @@ $('mic').onclick = async () => { mic = !mic; await a?.setMuted(!mic); draw(); };
 $('late').onclick = () => call({ do: 'set', late: !s.late }).then(draw).catch(e => { msg = e.message; draw(); });
 setInterval(() => { $('lvl').style.width = Math.min(100, (a?.getVolumeLevel() || 0) * 160) + '%'; }, 150);
 setInterval(() => tell({ cue: s?.cue }), 3000);
+// Proof that Aachar's side was working, used to decide refunds fairly.
+setInterval(() => { if (onAir && client?.connectionState === 'CONNECTED' && (a || v)) call({ do: 'beat' }).catch(() => {}); }, 20000);
+let faulty = false; const attend = async () => { const d = await call({ do: 'attendance' }); await call({ do: 'look' }); faulty = d.attendance.fault; $('fault').setAttribute('aria-pressed', faulty); $('fault').textContent = faulty ? 'Remove: problem on our side' : 'Problem on our side'; showAtt($('attlist'), d.attendance, fam.list); };
+$('att').onclick = () => attend().catch(e => { $('attlist').textContent = e.message; });
+$('fault').onclick = async () => { const b = $('fault'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to confirm'; return setTimeout(() => { delete b.dataset.sure; b.textContent = faulty ? 'Remove: problem on our side' : 'Problem on our side'; }, 4000); } try { await call({ do: 'set', fault: !faulty }); await attend(); } catch (e) { $('attlist').textContent = e.message; } };
 setInterval(() => { if (login && !busy && !document.hidden) call({ do: 'look' }).then(draw).catch(() => {}); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && onAir) awake(); }); addEventListener('beforeunload', e => { if (onAir) e.preventDefault(); });
 const open = async () => { await call({ do: 'look' }); $('login').hidden = true; $('app').hidden = false; draw(); };
